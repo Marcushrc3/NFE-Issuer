@@ -73,6 +73,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -145,6 +146,63 @@ class NfeEmissionFlowIntegrationTest {
                     getAccessKeyFromId(getInfNfeId(xml)));
             assertEquals("9", NfeAccessKeyGenerator.checkDigit(getAccessKeyFromId(getInfNfeId(xml)).substring(0, 43)));
             new NfeXmlValidator().validateInfNFe(xml);
+        }
+
+        @Test
+        void explicitLayoutProfileProducesIdenticalXmlToDefaultSelection() throws Exception {
+            String defaultXml = xmlFromPost(validRequest(ProcessingMode.XML_ONLY));
+            String explicitXml = xmlFromPost(
+                    validRequestWithLayoutProfile(ProcessingMode.XML_ONLY, "NFE_4_00_PL_010F"));
+
+            assertEquals(defaultXml, explicitXml,
+                    "explicit profile selection must not change the generated XML");
+        }
+
+        @Test
+        void autoLayoutProfileSelectorIsAccepted() throws Exception {
+            mockMvc.perform(post("/api/v1/nfe")
+                            .contentType("application/json")
+                            .content(objectMapper.writeValueAsString(
+                                    validRequestWithLayoutProfile(ProcessingMode.XML_ONLY, "AUTO"))))
+                    .andExpect(status().isAccepted())
+                    .andExpect(jsonPath("$.status").value("XML_GENERATED"));
+        }
+
+        @Test
+        void unknownLayoutProfileIsRejectedAsBadRequest() throws Exception {
+            mockMvc.perform(post("/api/v1/nfe")
+                            .contentType("application/json")
+                            .content(objectMapper.writeValueAsString(
+                                    validRequestWithLayoutProfile(ProcessingMode.XML_ONLY, "NFE_9_99_FAKE"))))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.status").value(400))
+                    .andExpect(jsonPath("$.message").value(containsString("Unknown layout profile")));
+        }
+
+        @Test
+        void documentLayoutsEndpointListsOnlyImplementedProfiles() throws Exception {
+            mockMvc.perform(get("/api/v1/document-layouts"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.documents[0].documentType").value("NFE"))
+                    .andExpect(jsonPath("$.documents[0].provider").value("SEFAZ"))
+                    .andExpect(jsonPath("$.documents[0].profiles[0].id").value("NFE_4_00_PL_010F"))
+                    .andExpect(jsonPath("$.documents[0].profiles[0].version").value("4.00"))
+                    .andExpect(jsonPath("$.documents[0].profiles[0].status").value("ACTIVE"))
+                    .andExpect(jsonPath("$.documents[0].profiles[0].default").value(true))
+                    .andExpect(jsonPath("$.documents[1].documentType").value("NFSE"))
+                    .andExpect(jsonPath("$.documents[1].provider").value("NATIONAL"))
+                    .andExpect(jsonPath("$.documents[1].profiles").isEmpty());
+        }
+
+        private String xmlFromPost(NfeEmissionRequest request) throws Exception {
+            String response = mockMvc.perform(post("/api/v1/nfe")
+                            .contentType("application/json")
+                            .content(objectMapper.writeValueAsString(request)))
+                    .andExpect(status().isAccepted())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            return readJsonString(response, "xml");
         }
 
         @Test
@@ -229,7 +287,7 @@ class NfeEmissionFlowIntegrationTest {
                             new BigDecimal("0.50"), new BigDecimal("0.75"),
                             new BigDecimal("0.10"), new BigDecimal("11.60")),
                     base.importDetails(), base.exportDetails(), base.payment(), base.transport(),
-                    base.processingMode());
+                    base.processingMode(), base.layoutProfileId());
 
             String response = mockMvc.perform(post("/api/v1/nfe")
                             .contentType("application/json")
@@ -434,6 +492,21 @@ class NfeEmissionFlowIntegrationTest {
                 new Transport("0", "12345678000199", "Acme Carrier",
                         new Address("Port St", "1", "Santos", "SP", "11013000", "Centro", "3548500")),
                 mode);
+    }
+
+    private static NfeEmissionRequest validRequestWithLayoutProfile(ProcessingMode mode,
+                                                                    String layoutProfileId) {
+        NfeEmissionRequest base = validRequest(mode);
+        return new NfeEmissionRequest(
+                base.externalReference(), base.operationType(), base.model(), base.series(),
+                base.number(), base.emissionDate(), base.operationDescription(),
+                base.fiscalEstablishmentCity(), base.stateCode(), base.randomCode(),
+                base.operationDirection(), base.destinationType(), base.printFormat(),
+                base.emissionType(), base.checkDigit(), base.environment(), base.purpose(),
+                base.finalConsumer(), base.presenceIndicator(), base.processType(),
+                base.processVersion(), base.issuer(), base.recipient(), base.items(),
+                base.taxTotals(), base.totals(), base.importDetails(), base.exportDetails(),
+                base.payment(), base.transport(), base.processingMode(), layoutProfileId);
     }
 
     private static ItemDto item(ItemTaxation taxation) {

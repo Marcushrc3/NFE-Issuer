@@ -1,5 +1,6 @@
 package com.example.nfe.infrastructure.xml.validation;
 
+import com.example.nfe.application.document.DocumentXmlValidator;
 import org.springframework.stereotype.Component;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -58,7 +59,7 @@ import java.util.concurrent.atomic.AtomicReference;
  * entity/DTD/schema resolution is disabled (XXE protection).
  */
 @Component
-public class NfeXmlValidator {
+public class NfeXmlValidator implements DocumentXmlValidator {
 
     private static final String SCHEMA_BASE = "xsd/PL_010f/";
     private static final String MAIN_SCHEMA = SCHEMA_BASE + "nfe_v4.00.xsd";
@@ -81,6 +82,24 @@ public class NfeXmlValidator {
 
     public NfeXmlValidator() {
         this.schema = loadSchema();
+    }
+
+    /**
+     * Document-level validation boundary: validates the unsigned payload of
+     * a generated document (the {@code infNFe} for NF-e).
+     */
+    @Override
+    public void validateUnsignedPayload(String xml) {
+        validateInfNFe(xml);
+    }
+
+    /**
+     * Document-level validation boundary: validates the complete signed
+     * document against the official schema.
+     */
+    @Override
+    public void validateSignedDocument(String xml) {
+        validateNFe(xml);
     }
 
     /**

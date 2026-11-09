@@ -12,6 +12,9 @@ import com.example.nfe.api.dto.RecipientDto;
 import com.example.nfe.api.dto.SefazAuthorizationResponseDto;
 import com.example.nfe.api.dto.SefazTransmissionResponseDto;
 import com.example.nfe.application.accesskey.NfeAccessKeyGenerator;
+import com.example.nfe.application.document.DocumentXmlGenerator;
+import com.example.nfe.application.document.DocumentXmlValidator;
+import com.example.nfe.application.layout.LayoutProfileService;
 import com.example.nfe.application.sefaz.SefazAuthorizationResult;
 import com.example.nfe.application.sefaz.SefazNotConfiguredException;
 import com.example.nfe.application.sefaz.SefazTransmissionResult;
@@ -26,9 +29,10 @@ import com.example.nfe.domain.Payment;
 import com.example.nfe.domain.PaymentDetail;
 import com.example.nfe.domain.Recipient;
 import com.example.nfe.domain.Totals;
+import com.example.nfe.domain.layout.LayoutProfile;
 import com.example.nfe.infrastructure.signature.XmlSigner;
-import com.example.nfe.infrastructure.xml.NfeXmlGenerator;
-import com.example.nfe.infrastructure.xml.validation.NfeXmlValidator;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -37,6 +41,8 @@ import java.util.UUID;
 
 @Service
 public class NfeEmissionService {
+
+    private static final Logger log = LoggerFactory.getLogger(NfeEmissionService.class);
 
     private static final String XML_ONLY_MESSAGE = "NF-e XML generated and XSD-validated";
     private static final String EMIT_MESSAGE =
@@ -55,29 +61,44 @@ public class NfeEmissionService {
             "12345678", "23456789", "34567890", "45678901", "56789012",
             "67890123", "78901234", "89012345", "90123456", "01234567");
 
-    private final NfeXmlGenerator xmlGenerator;
-    private final NfeXmlValidator xmlValidator;
+    private final DocumentXmlGenerator xmlGenerator;
+    private final DocumentXmlValidator xmlValidator;
     private final Optional<XmlSigner> xmlSigner;
     private final Optional<SefazTransmitter> sefazTransmitter;
+    private final LayoutProfileService layoutProfiles;
 
     /**
      * The {@link XmlSigner} and {@link SefazTransmitter} are optional:
      * XML_ONLY must work without any signing or transmission
      * configuration. EMIT fails with a controlled error when either one
      * is missing — the application never pretends a transmission happened.
+     * <p>
+     * The generator/validator pair is the NF-e implementation bound to the
+     * registered NF-e layout profile: the emission flow resolves the profile
+     * (explicit, AUTO or default) before generating anything, and the same
+     * pair is then used for every resolved NF-e profile. There is no
+     * generic factory: a future NFS-e will carry its own pair.
      */
-    public NfeEmissionService(NfeXmlGenerator xmlGenerator,
-                              NfeXmlValidator xmlValidator,
+    public NfeEmissionService(DocumentXmlGenerator xmlGenerator,
+                              DocumentXmlValidator xmlValidator,
                               Optional<XmlSigner> xmlSigner,
-                              Optional<SefazTransmitter> sefazTransmitter) {
+                              Optional<SefazTransmitter> sefazTransmitter,
+                              LayoutProfileService layoutProfiles) {
         this.xmlGenerator = xmlGenerator;
         this.xmlValidator = xmlValidator;
         this.xmlSigner = xmlSigner;
         this.sefazTransmitter = sefazTransmitter;
+        this.layoutProfiles = layoutProfiles;
     }
 
     public NfeEmissionResponse issue(NfeEmissionRequest request) {
         String emissionId = UUID.randomUUID().toString();
+        // Deterministic layout profile selection: omitted/blank/AUTO resolves
+        // the default active NF-e profile; an explicit id must name an
+        // existing NF-e/SEFAZ profile. Incompatible selections fail here,
+        // before any XML is generated.
+        LayoutProfile layoutProfile = layoutProfiles.resolveForNfe(request.layoutProfileId());
+        log.debug("Emission {} resolved to layout profile {}", emissionId, layoutProfile.id());
         NfeEmission emission = toDomain(emissionId, request);
         return issue(emissionId, emission, request.processingMode());
     }
@@ -95,7 +116,7 @@ public class NfeEmissionService {
             case XML_ONLY -> {
                 // Unsigned flow: the official schema only accepts an NFe
                 // with a mandatory signature, so validate the infNFe payload.
-                xmlValidator.validateInfNFe(xml);
+                xmlValidator.validateUnsignedPayload(xml);
                 yield new NfeEmissionResponse(
                         emissionId, ProcessingMode.XML_ONLY, ProcessingStatus.XML_GENERATED,
                         XML_ONLY_MESSAGE, xml, null);
@@ -104,7 +125,7 @@ public class NfeEmissionService {
                 // EMIT: sign FIRST, then validate the exact signed document
                 // against the complete official schema, then transmit it.
                 String signedXml = sign(xml);
-                xmlValidator.validateNFe(signedXml);
+                xmlValidator.validateSignedDocument(signedXml);
                 SefazTransmissionResult result = transmit(signedXml);
                 yield new NfeEmissionResponse(
                         emissionId, ProcessingMode.EMIT, toProcessingStatus(result),

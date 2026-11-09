@@ -11,6 +11,9 @@ import com.example.nfe.api.dto.PaymentDto;
 import com.example.nfe.api.dto.RecipientDto;
 import com.example.nfe.api.dto.SefazAuthorizationResponseDto;
 import com.example.nfe.api.dto.SefazTransmissionResponseDto;
+import com.example.nfe.application.document.DocumentXmlGenerator;
+import com.example.nfe.application.document.DocumentXmlValidator;
+import com.example.nfe.application.layout.LayoutProfileService;
 import com.example.nfe.application.sefaz.SefazAuthorizationResult;
 import com.example.nfe.application.sefaz.SefazAuthorizationStatus;
 import com.example.nfe.application.sefaz.SefazNotConfiguredException;
@@ -40,6 +43,7 @@ import com.example.nfe.domain.OperationType;
 import com.example.nfe.domain.PaymentDetail;
 import com.example.nfe.domain.PaymentIndicator;
 import com.example.nfe.domain.RecipientIeStatus;
+import com.example.nfe.domain.layout.LayoutProfileResolutionException;
 import com.example.nfe.infrastructure.signature.XmlSigner;
 import com.example.nfe.infrastructure.xml.NfeXmlGenerator;
 import com.example.nfe.infrastructure.xml.validation.NfeXmlValidationException;
@@ -126,17 +130,19 @@ class NfeEmissionServiceTest {
             null,
             null);
 
-    private final NfeXmlGenerator xmlGenerator = mock(NfeXmlGenerator.class);
-    private final NfeXmlValidator xmlValidator = mock(NfeXmlValidator.class);
+    private final DocumentXmlGenerator xmlGenerator = mock(NfeXmlGenerator.class);
+    private final DocumentXmlValidator xmlValidator = mock(NfeXmlValidator.class);
     private final XmlSigner xmlSigner = mock(XmlSigner.class);
     private final SefazTransmitter sefazTransmitter = mock(SefazTransmitter.class);
 
-    private final NfeEmissionService service =
-            new NfeEmissionService(xmlGenerator, xmlValidator, Optional.empty(), Optional.empty());
-    private final NfeEmissionService signingService =
-            new NfeEmissionService(xmlGenerator, xmlValidator, Optional.of(xmlSigner), Optional.of(sefazTransmitter));
-    private final NfeEmissionService signedOnlyService =
-            new NfeEmissionService(xmlGenerator, xmlValidator, Optional.of(xmlSigner), Optional.empty());
+    private final NfeEmissionService service = new NfeEmissionService(
+            xmlGenerator, xmlValidator, Optional.empty(), Optional.empty(), new LayoutProfileService());
+    private final NfeEmissionService signingService = new NfeEmissionService(
+            xmlGenerator, xmlValidator, Optional.of(xmlSigner), Optional.of(sefazTransmitter),
+            new LayoutProfileService());
+    private final NfeEmissionService signedOnlyService = new NfeEmissionService(
+            xmlGenerator, xmlValidator, Optional.of(xmlSigner), Optional.empty(),
+            new LayoutProfileService());
 
     @Test
     void shouldReturnXmlGeneratedResponseForXmlOnly() {
@@ -151,7 +157,7 @@ class NfeEmissionServiceTest {
         assertEquals("NF-e XML generated and XSD-validated", response.message());
         assertEquals(GENERATED_XML, response.xml());
         assertNull(response.transmission());
-        verify(xmlValidator).validateInfNFe(GENERATED_XML);
+        verify(xmlValidator).validateUnsignedPayload(GENERATED_XML);
         verifyNoInteractions(xmlSigner);
         verifyNoInteractions(sefazTransmitter);
     }
@@ -165,6 +171,49 @@ class NfeEmissionServiceTest {
         NfeEmissionResponse second = service.issue(request);
 
         assertNotEquals(first.emissionId(), second.emissionId());
+    }
+
+    @Test
+    void shouldResolveDefaultProfileWhenSelectorIsOmitted() {
+        when(xmlGenerator.generate(any())).thenReturn(GENERATED_XML);
+
+        NfeEmissionResponse response = service.issue(xmlOnlyRequest());
+
+        assertEquals(ProcessingStatus.XML_GENERATED, response.status());
+        verify(xmlGenerator).generate(any());
+    }
+
+    @Test
+    void shouldResolveDefaultProfileForAutoSelector() {
+        when(xmlGenerator.generate(any())).thenReturn(GENERATED_XML);
+
+        NfeEmissionResponse response = service.issue(xmlOnlyRequestWithLayoutProfile("AUTO"));
+
+        assertEquals(ProcessingStatus.XML_GENERATED, response.status());
+        verify(xmlGenerator).generate(any());
+    }
+
+    @Test
+    void shouldResolveExplicitNfeProfile() {
+        when(xmlGenerator.generate(any())).thenReturn(GENERATED_XML);
+
+        NfeEmissionResponse response = service.issue(xmlOnlyRequestWithLayoutProfile("NFE_4_00_PL_010F"));
+
+        assertEquals(ProcessingStatus.XML_GENERATED, response.status());
+        verify(xmlGenerator).generate(any());
+    }
+
+    @Test
+    void shouldRejectUnknownLayoutProfileWithoutGeneratingXml() {
+        LayoutProfileResolutionException exception = assertThrows(
+                LayoutProfileResolutionException.class,
+                () -> service.issue(xmlOnlyRequestWithLayoutProfile("NFE_9_99_FAKE")));
+
+        assertTrue(exception.getMessage().contains("Unknown layout profile"));
+        verifyNoInteractions(xmlGenerator);
+        verifyNoInteractions(xmlValidator);
+        verifyNoInteractions(xmlSigner);
+        verifyNoInteractions(sefazTransmitter);
     }
 
     @Test
@@ -184,7 +233,7 @@ class NfeEmissionServiceTest {
         assertEquals(103, response.transmission().code());
         assertNotNull(response.transmission().authorization());
         assertEquals(SefazAuthorizationStatus.AUTHORIZED, response.transmission().authorization().status());
-        verify(xmlValidator).validateNFe(SIGNED_XML);
+        verify(xmlValidator).validateSignedDocument(SIGNED_XML);
         verify(xmlSigner).sign(GENERATED_XML);
         verify(sefazTransmitter).transmit(SIGNED_XML);
     }
@@ -310,8 +359,8 @@ class NfeEmissionServiceTest {
         when(xmlGenerator.generate(any())).thenReturn(GENERATED_XML);
 
         assertThrows(SigningNotConfiguredException.class, () -> service.issue(emitRequest()));
-        verify(xmlValidator, never()).validateNFe(any());
-        verify(xmlValidator, never()).validateInfNFe(any());
+        verify(xmlValidator, never()).validateSignedDocument(any());
+        verify(xmlValidator, never()).validateUnsignedPayload(any());
         verifyNoInteractions(xmlSigner);
         verifyNoInteractions(sefazTransmitter);
     }
@@ -330,7 +379,7 @@ class NfeEmissionServiceTest {
     void shouldNotTransmitWhenSignedXmlFailsValidation() {
         when(xmlGenerator.generate(any())).thenReturn(GENERATED_XML);
         when(xmlSigner.sign(GENERATED_XML)).thenReturn(SIGNED_XML);
-        doThrow(new NfeXmlValidationException("invalid XML")).when(xmlValidator).validateNFe(SIGNED_XML);
+        doThrow(new NfeXmlValidationException("invalid XML")).when(xmlValidator).validateSignedDocument(SIGNED_XML);
 
         assertThrows(NfeXmlValidationException.class, () -> signingService.issue(emitRequest()));
         verify(xmlSigner).sign(GENERATED_XML);
@@ -343,7 +392,7 @@ class NfeEmissionServiceTest {
         doThrow(new IllegalStateException("signing failed")).when(xmlSigner).sign(any());
 
         assertThrows(IllegalStateException.class, () -> signingService.issue(emitRequest()));
-        verify(xmlValidator, never()).validateNFe(any());
+        verify(xmlValidator, never()).validateSignedDocument(any());
         verify(sefazTransmitter, never()).transmit(any());
     }
 
@@ -1060,6 +1109,7 @@ class NfeEmissionServiceTest {
                 null,
                 null,
                 null,
+                null,
                 null);
     }
 
@@ -1137,6 +1187,25 @@ class NfeEmissionServiceTest {
                 null,
                 null,
                 ProcessingMode.XML_ONLY);
+    }
+
+    private static NfeEmissionRequest xmlOnlyRequestWithLayoutProfile(String layoutProfileId) {
+        return new NfeEmissionRequest(
+                "REF-009",
+                OperationType.TRANSFER,
+                null, null, null, null, null, null,
+                null, null, null, null, null, null, null, null, null, null, null, null, null,
+                issuer(),
+                recipient(),
+                items(),
+                null,
+                null,
+                null,
+                null,
+                null,
+                null,
+                ProcessingMode.XML_ONLY,
+                layoutProfileId);
     }
 
     private static NfeEmissionRequest emitRequest() {

@@ -42,6 +42,13 @@ import java.util.List;
  * application derives a minimal totals block from the item sum (legacy
  * behavior) — when supplied, every value passes through exactly and nothing
  * is calculated, derived or defaulted.
+ * <p>
+ * {@code layoutProfileId} is an optional layout profile selector: omit it,
+ * send {@code null}/blank or send {@code "AUTO"} to resolve the default
+ * active NF-e profile deterministically (currently {@code NFE_4_00_PL_010F});
+ * send an explicit profile id to require exactly that profile. Requests
+ * that name an unknown, disabled or non-NF-e profile fail with HTTP 400.
+ * Existing clients that never send the field keep working unchanged.
  */
 public record NfeEmissionRequest(
         @NotBlank(message = "externalReference must not be blank") String externalReference,
@@ -76,7 +83,8 @@ public record NfeEmissionRequest(
         @Valid ExportDetailsDto exportDetails,
         @Valid PaymentDto payment,
         @Valid Transport transport,
-        @NotNull(message = "processingMode must not be null") ProcessingMode processingMode) {
+        @NotNull(message = "processingMode must not be null") ProcessingMode processingMode,
+        String layoutProfileId) {
 
     /**
      * Convenience constructor preserving the pre-commercial-totals call
@@ -101,7 +109,7 @@ public record NfeEmissionRequest(
                 operationDirection, destinationType, printFormat, emissionType, checkDigit,
                 environment, purpose, finalConsumer, presenceIndicator, processType,
                 processVersion, issuer, recipient, items, taxTotals, null, importDetails,
-                exportDetails, payment, transport, processingMode);
+                exportDetails, payment, transport, processingMode, null);
     }
 
     /**
@@ -125,6 +133,6 @@ public record NfeEmissionRequest(
                 operationDirection, destinationType, printFormat, emissionType, checkDigit,
                 environment, purpose, finalConsumer, presenceIndicator, processType,
                 processVersion, issuer, recipient, items, null, null, importDetails, exportDetails,
-                payment, null, processingMode);
+                payment, null, processingMode, null);
     }
 }

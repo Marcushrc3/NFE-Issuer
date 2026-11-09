@@ -5,6 +5,7 @@ import com.example.nfe.application.sefaz.SefazNotConfiguredException;
 import com.example.nfe.application.service.SefazTransmissionFailedException;
 import com.example.nfe.application.service.SigningNotConfiguredException;
 import com.example.nfe.domain.UnsupportedTaxationException;
+import com.example.nfe.domain.layout.LayoutProfileResolutionException;
 import com.example.nfe.infrastructure.xml.validation.NfeXmlValidationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -185,6 +186,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     public ResponseEntity<ErrorResponse> handleUnsupportedTaxation(UnsupportedTaxationException ex,
                                                                    WebRequest request) {
         log.warn("Unsupported taxation in request to {}", resolvePath(request));
+
+        ErrorResponse body = new ErrorResponse(
+                OffsetDateTime.now(),
+                HttpStatus.BAD_REQUEST.value(),
+                ex.getMessage(),
+                resolvePath(request),
+                List.of());
+
+        return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(LayoutProfileResolutionException.class)
+    public ResponseEntity<ErrorResponse> handleLayoutProfileResolution(LayoutProfileResolutionException ex,
+                                                                        WebRequest request) {
+        // Unknown, disabled, deprecated-blocked or incompatible profile
+        // selections are client errors with a clear, deterministic message.
+        log.warn("Layout profile resolution failed for {}", resolvePath(request));
 
         ErrorResponse body = new ErrorResponse(
                 OffsetDateTime.now(),

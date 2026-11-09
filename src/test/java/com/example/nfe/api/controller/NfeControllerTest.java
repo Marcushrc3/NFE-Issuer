@@ -10,6 +10,7 @@ import com.example.nfe.application.service.ProcessingMode;
 import com.example.nfe.application.service.ProcessingStatus;
 import com.example.nfe.application.service.SigningNotConfiguredException;
 import com.example.nfe.domain.UnsupportedTaxationException;
+import com.example.nfe.domain.layout.LayoutProfileResolutionException;
 import com.example.nfe.infrastructure.xml.validation.NfeXmlValidationException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -690,11 +691,52 @@ class NfeControllerTest {
                 .andExpect(jsonPath("$.message").value("Malformed request body"));
     }
 
+    @Test
+    void shouldAcceptRequestWithExplicitLayoutProfile() throws Exception {
+        stubReceivedResponse();
+
+        mockMvc.perform(post("/api/v1/nfe")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequestWithLayoutProfile("TRANSFER", "NFE_4_00_PL_010F")))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.emissionId").value("emission-1"))
+                .andExpect(jsonPath("$.status").value("XML_GENERATED"));
+    }
+
+    @Test
+    void shouldReturnBadRequestWhenLayoutProfileCannotBeResolved() throws Exception {
+        when(nfeEmissionService.issue(any()))
+                .thenThrow(new LayoutProfileResolutionException("Unknown layout profile 'NFE_9_99_FAKE'"));
+
+        mockMvc.perform(post("/api/v1/nfe")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonRequestWithLayoutProfile("TRANSFER", "NFE_9_99_FAKE")))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.message").value("Unknown layout profile 'NFE_9_99_FAKE'"));
+    }
+
     private void stubReceivedResponse() {
         when(nfeEmissionService.issue(any()))
                 .thenReturn(new NfeEmissionResponse("emission-1",
                         ProcessingMode.XML_ONLY, ProcessingStatus.XML_GENERATED,
                         XML_GENERATED_MESSAGE, "<NFe/>", null));
+    }
+
+    private String jsonRequestWithLayoutProfile(String operationType, String layoutProfileId) {
+        return """
+                {
+                  "externalReference": "REF-001",
+                  "operationType": "%s",
+                  "processingMode": "XML_ONLY",
+                  "layoutProfileId": "%s",
+                  "issuer": { "name": "Acme Ltd", "document": "12345678000199" },
+                  "recipient": { "name": "Beta Corp", "document": "98765432000188" },
+                  "items": [ { "productCode": "P-1", "description": "Widget", "ncm": "84818090",
+                    "unit": "UN", "quantity": 1, "unitValue": 10.50, "totalValue": 10.50,
+                    "cfop": "5102", "origin": "0" } ]
+                }
+                """.formatted(operationType, layoutProfileId);
     }
 
     private String jsonRequestWithTransport() {

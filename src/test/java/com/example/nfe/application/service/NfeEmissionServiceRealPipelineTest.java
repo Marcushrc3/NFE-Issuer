@@ -6,6 +6,7 @@ import com.example.nfe.application.sefaz.SefazAuthorizationStatus;
 import com.example.nfe.application.sefaz.SefazTransmissionResult;
 import com.example.nfe.application.sefaz.SefazTransmissionStatus;
 import com.example.nfe.application.sefaz.SefazTransmitter;
+import com.example.nfe.application.layout.LayoutProfileService;
 import com.example.nfe.domain.NfeEmission;
 import com.example.nfe.infrastructure.signature.SelfSignedTestCertificate;
 import com.example.nfe.infrastructure.signature.SigningCredentials;
@@ -85,7 +86,8 @@ class NfeEmissionServiceRealPipelineTest {
     @Test
     void xmlOnlyRealPipelineSucceedsWithoutSignerOrTransmitter() {
         NfeEmissionService service =
-                new NfeEmissionService(GENERATOR, VALIDATOR, Optional.empty(), Optional.empty());
+                new NfeEmissionService(GENERATOR, VALIDATOR, Optional.empty(), Optional.empty(),
+                        new LayoutProfileService());
 
         NfeEmissionResponse response =
                 service.issue("emission-1", NfeFixtures.fullEmission(), ProcessingMode.XML_ONLY);
@@ -101,7 +103,8 @@ class NfeEmissionServiceRealPipelineTest {
     void xmlOnlyInvalidInfNfeFailsWithoutSigning() {
         XmlSigner signer = mock(XmlSigner.class);
         NfeEmissionService service =
-                new NfeEmissionService(GENERATOR, VALIDATOR, Optional.of(signer), Optional.empty());
+                new NfeEmissionService(GENERATOR, VALIDATOR, Optional.of(signer), Optional.empty(),
+                        new LayoutProfileService());
 
         assertThrows(NfeXmlValidationException.class,
                 () -> service.issue("emission-2", NfeFixtures.invalidInfNfeEmission(), ProcessingMode.XML_ONLY));
@@ -111,7 +114,8 @@ class NfeEmissionServiceRealPipelineTest {
     @Test
     void emitRealPipelineSignsValidatesAndTransmitsExactSignedXml() throws Exception {
         NfeEmissionService service = new NfeEmissionService(GENERATOR, VALIDATOR,
-                Optional.of(new XmlDsigSigner(testCredentials)), Optional.of(transmitter));
+                Optional.of(new XmlDsigSigner(testCredentials)), Optional.of(transmitter),
+                new LayoutProfileService());
         when(transmitter.transmit(any())).thenReturn(AUTHORIZED_RESULT);
 
         NfeEmissionResponse response =
@@ -133,7 +137,8 @@ class NfeEmissionServiceRealPipelineTest {
     @Test
     void emitDoesNotTransmitWhenSignedXmlFailsValidation() {
         NfeEmissionService service = new NfeEmissionService(GENERATOR, VALIDATOR,
-                Optional.of(new XmlDsigSigner(testCredentials)), Optional.of(transmitter));
+                Optional.of(new XmlDsigSigner(testCredentials)), Optional.of(transmitter),
+                new LayoutProfileService());
 
         assertThrows(NfeXmlValidationException.class,
                 () -> service.issue("emission-4", NfeFixtures.signableButInvalidNfeEmission(), ProcessingMode.EMIT));
@@ -146,11 +151,12 @@ class NfeEmissionServiceRealPipelineTest {
         NfeXmlValidator validator = mock(NfeXmlValidator.class);
         when(failingSigner.sign(any())).thenThrow(new IllegalStateException("signing failed"));
         NfeEmissionService service = new NfeEmissionService(GENERATOR, validator,
-                Optional.of(failingSigner), Optional.of(transmitter));
+                Optional.of(failingSigner), Optional.of(transmitter),
+                new LayoutProfileService());
 
         assertThrows(IllegalStateException.class,
                 () -> service.issue("emission-5", NfeFixtures.fullEmission(), ProcessingMode.EMIT));
-        verify(validator, never()).validateNFe(any());
+        verify(validator, never()).validateSignedDocument(any());
         verify(transmitter, never()).transmit(any());
     }
 
@@ -159,7 +165,8 @@ class NfeEmissionServiceRealPipelineTest {
         // The exact signed XML returned to the caller must be the one
         // transmitted: no regeneration, no re-signing, no modification.
         NfeEmissionService service = new NfeEmissionService(GENERATOR, VALIDATOR,
-                Optional.of(new XmlDsigSigner(testCredentials)), Optional.of(transmitter));
+                Optional.of(new XmlDsigSigner(testCredentials)), Optional.of(transmitter),
+                new LayoutProfileService());
         when(transmitter.transmit(any())).thenReturn(AUTHORIZED_RESULT);
 
         NfeEmissionResponse response =

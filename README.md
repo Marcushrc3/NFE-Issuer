@@ -20,6 +20,8 @@ The service is fully independent from any legacy system: the only entry point is
 - Full API surface for a schema-valid NF-e request: `ide` identification fields, issuer identity + `IE` (Inscrição Estadual, official `TIe` pattern) and address, recipient identity + `IE`/`indIEDest` (official `TIeDest` pattern), product tributary fields (`cEAN`, `cEANTrib`, `uTrib/qTrib/vUnTrib`, `indTot`), item taxation (ICMS 00/30/40, IPI, PIS, COFINS, II, IS, IBSCBS/RTC incl. `gCBS`/`gTribRegular`), `taxTotals`/`ICMSTot`, explicit commercial totals (`vFrete`, `vSeg`, `vDesc`, `vOutro`, `vNF` — pass-through, no derivation), payment and transport (`modFrete` + carrier).
 - XMLDSig signing (RSA-SHA1 / SHA-1, official NF-e parameters) and hardened XML parsing (XXE protection, DOCTYPE rejected).
 - SEFAZ NFeAutorizacao4 transmission adapter (opt-in) with structured result mapping; integration tests use an in-process SEFAZ mock.
+- Multi-document layout architecture: `DocumentType`, `DocumentProvider` and immutable `LayoutProfile` catalog with deterministic selection (explicit, `AUTO` or default) — NF-e 4.00 / PL_010f (`NFE_4_00_PL_010F`) is the only implemented profile.
+- `GET /api/v1/document-layouts` — read-only catalog of supported documents, providers and profiles.
 - Standardized `ErrorResponse` body for all 4xx/5xx failures.
 
 **Partially implemented / not yet exposed by the API**
@@ -50,9 +52,13 @@ Application layer  NfeEmissionService (XML_ONLY/EMIT orchestration),
    ↓
 Domain layer       NfeEmission aggregate and value objects (no XML/JAXB concepts,
                    no fiscal calculations — every value is explicit)
+                   + layout catalog: DocumentType / DocumentProvider /
+                   LayoutProfile (pure domain, no Spring/JAXB/Jackson/HTTP)
    ↓
 XML/XSD layer      NfeXmlMapper + JAXB model (exact PL_010f element order)
-                   + NfeXmlValidator (bundled official XSDs, classpath-only)
+                   + NfeXmlValidator (bundled official XSDs, classpath-only),
+                   bound to the NF-e profile via document-level boundaries
+                   (DocumentXmlGenerator / DocumentXmlValidator)
    ↓
 Signature layer    XmlDsigSigner (XMLDSig, A1 PKCS#12 credentials)
    ↓
@@ -60,6 +66,27 @@ SEFAZ adapter      SefazTransmitter → NFeAutorizacao4 WebService
 ```
 
 Future integrations enter through the same application/domain contracts via adapters — the domain does not know about HTTP, XML or SEFAZ.
+
+## Documentos, provedores e perfis de layout
+
+A aplicação separa três conceitos — nunca os trate como sinônimos:
+
+- **Documento** (`DocumentType`): o tipo de documento fiscal. Hoje apenas `NFE`; `NFSE` é uma enumeração preparada para o futuro, **sem implementação**.
+- **Provedor** (`DocumentProvider`): quem opera o modelo do documento. `SEFAZ` (NF-e) é o único implementado; `NATIONAL` (Sistema Nacional da NFS-e) é o slot declarado para a futura NFS-e; `MUNICIPAL` apenas prepara a enumeração.
+- **Perfil de layout** (`LayoutProfile`): identidade estável e imutável que amarra documento, provedor, **versão de layout** (ex.: `4.00`), **pacote de schemas** (ex.: `PL_010f`), status (`ACTIVE`/`DEPRECATED`/`DISABLED`) e se é o perfil padrão. Versão de layout, versão de XSD, nota técnica e ambiente são conceitos distintos.
+
+O catálogo (`LayoutProfileCatalog.standard()`) é configurado em código e valida seus invariantes na construção: ids únicos, no máximo um padrão por combinação documento+provedor, padrão sempre `ACTIVE`. O resolvedor (`LayoutProfileResolver`) é determinístico:
+
+1. Seletor explícito → resolve exatamente aquele perfil (inexistente, `DISABLED` ou incompatível com documento/provedor → HTTP 400).
+2. Omitido, vazio ou `AUTO` → perfil padrão ativo do documento/provedor.
+3. `DEPRECATED` só é selecionável explicitamente e enquanto a política do catálogo permitir.
+4. Sem perfil compatível → erro de validação claro.
+
+Para consultar os perfis disponíveis: `GET /api/v1/document-layouts` (ver [API](#api)).
+
+Para adicionar um novo perfil no futuro: registrar a combinação documento/provedor no catálogo, criar o `LayoutProfile` correspondente e fornecer o par gerador/validador do documento (`DocumentXmlGenerator` / `DocumentXmlValidator`) — nenhuma mudança nos tipos de domínio é necessária, e perfis sem implementação funcional nunca são anunciados.
+
+> NF-e é o único documento implementado neste incremento. NFS-e não está disponível.
 
 ## Tech Stack
 
@@ -152,9 +179,28 @@ mvn test -Dnfe.sefaz.connectivity=true -Dtest=NfeSefazHomologationConnectivityTe
 
 ## API
 
+### `GET /api/v1/document-layouts` — supported layout catalog
+
+Read-only catalog of documents, providers and implemented profiles. Only profiles with a functional implementation are listed; declared slots without profiles (NFS-e/National) appear with an empty list:
+
+```json
+{
+  "documents": [
+    {
+      "documentType": "NFE",
+      "provider": "SEFAZ",
+      "profiles": [ { "id": "NFE_4_00_PL_010F", "version": "4.00", "status": "ACTIVE", "default": true } ]
+    },
+    { "documentType": "NFSE", "provider": "NATIONAL", "profiles": [] }
+  ]
+}
+```
+
 ### `POST /api/v1/nfe` — issue an NF-e
 
 Request and response examples, field documentation, enum values and status codes are available in Swagger UI (`http://localhost:8080/swagger-ui/index.html`).
+
+The optional `layoutProfileId` field selects the layout profile: omit it, send `null`/blank or `"AUTO"` to use the default active profile (`NFE_4_00_PL_010F`) deterministically; send an explicit id to require exactly that profile. Unknown, disabled or non-NF-e profiles fail with HTTP 400. Requests without the field keep working unchanged.
 
 | `processingMode` | Behaviour |
 |---|---|
@@ -188,5 +234,7 @@ Notable test suites:
 - `NfeXmlGeneratorTest` / `NfeXmlValidatorTest` — XML generation order and official XSD validation.
 - `NfeAccessKeyGeneratorTest` — official modulo-11 check digit.
 - `NfeEmissionFlowIntegrationTest` — full HTTP end-to-end flow against an in-process SEFAZ mock (no real SEFAZ contact, no production certificates).
+- `LayoutProfileCatalogTest` / `LayoutProfileResolverTest` — catalog invariants and deterministic profile selection rules.
+- `DocumentLayoutsControllerTest` — document layout catalog endpoint.
 
-> Current known state: the full suite runs with `mvn test` — **495 tests, 0 failures, 0 errors, 1 skipped** (`NfeSefazTransmitterIntegrationTest`, which requires a real SEFAZ environment and is `@Disabled` by design). All HTTP end-to-end scenarios in `NfeEmissionFlowIntegrationTest` (XML_ONLY and EMIT against an in-process SEFAZ mock) pass.
+> Current known state: the full suite runs with `mvn test` — **534 tests, 0 failures, 0 errors, 2 skipped** (`NfeSefazTransmitterIntegrationTest` and `NfeSefazHomologationConnectivityTest`, which require a real SEFAZ environment and are `@Disabled` by design). All HTTP end-to-end scenarios in `NfeEmissionFlowIntegrationTest` (XML_ONLY and EMIT against an in-process SEFAZ mock) pass.

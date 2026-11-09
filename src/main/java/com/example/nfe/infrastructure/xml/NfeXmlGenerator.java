@@ -1,5 +1,6 @@
 package com.example.nfe.infrastructure.xml;
 
+import com.example.nfe.application.document.DocumentXmlGenerator;
 import com.example.nfe.domain.NfeEmission;
 import jakarta.xml.bind.JAXBContext;
 import jakarta.xml.bind.JAXBException;
@@ -12,9 +13,12 @@ import java.io.StringWriter;
  * Generates the NF-e XML document for a {@link NfeEmission} aggregate using
  * the JAXB model and the {@link NfeXmlMapper}. No signing, no validation
  * against XSD and no SEFAZ concerns yet.
+ * <p>
+ * Implements the document-level {@link DocumentXmlGenerator} boundary — the
+ * NF-e implementation behind the registered NF-e layout profile.
  */
 @Component
-public class NfeXmlGenerator {
+public class NfeXmlGenerator implements DocumentXmlGenerator {
 
     private final NfeXmlMapper mapper;
 
@@ -22,6 +26,7 @@ public class NfeXmlGenerator {
         this.mapper = mapper;
     }
 
+    @Override
     public String generate(NfeEmission emission) {
         Nfe nfe = mapper.toXml(emission);
         return marshal(nfe);
