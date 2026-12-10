@@ -54,6 +54,17 @@ obrigatórios, segredos/certificados fora do repo e fora do alcance da LLM.
   > item "a verificar". Não toque no código de NF-e. Rode `mvn test` e abra
   > PR com as evidências do critério de pronto.
 
+- **Pendências de verificação registradas (NFSE-01, 2026-12-10):**
+  ver `docs/fiscal/nfse-fontes.md` §9. Em resumo:
+  1. Data de desligamento do leiaute 1.01 (NT004+NT007) em Produção — não
+     publicada na fonte oficial; 1.01 e 1.02 operam em paralelo.
+  2. Endpoint de Produção Restrita (homologação) da Sefin Nacional v1.02 —
+     confirmar na página de homologação antes da NFSE-08.
+  3. Obrigatoriedade do leiaute 1.02 por emissor — depende do cronograma do
+     Ato Conjunto RFB/CGIBS nº 7/2026.
+  4. Anexo VIII (NBS × cClassTrib × cIndOp) — marcado "em desenvolvimento".
+  5. Códigos/mensagens de rejeição — a mapear em tarefa futura, com fonte.
+
 ### NFSE-02 — Decisão de escopo e ambiente
 
 - **Objetivo:** registrar as decisões que só o Marcus (com confirmação
