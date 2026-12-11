@@ -22,6 +22,30 @@ obrigatórios, segredos/certificados fora do repo e fora do alcance da LLM.
 
 ---
 
+## Regra transversal — arquitetura de troca de versão do leiaute
+
+Decisão da **NFSE-02** (registro completo em
+[`docs/fiscal/nfse-escopo.md`](fiscal/nfse-escopo.md)). Vale para **todas** as
+tarefas de NFS-e que gerem ou validem XML:
+
+- **DPS canônica separada dos leiautes** — o domínio não conhece XML, JAXB,
+  HTTP nem versão de leiaute.
+- **Um adaptador por versão, mesma interface** — cada leiaute implementa a
+  mesma porta (ex.: `NfseLayoutPort` com `gerarXml(dps)`, `validar(xml)` e
+  `versao()`); `1.02` como implementação ativa e `1.01` como rollback.
+- **Versão ativa por configuração** — `nfse.layout.version=1.02` (rollback
+  `1.01`).
+- **Ambiente por configuração, URL por versão/ambiente** — nenhum endpoint
+  hardcoded; URLs só com fonte oficial.
+- **XSDs por pasta versionada** — `src/main/resources/xsd/nfse/vX.YY/`, sem
+  sobrescrever versão anterior.
+- **Um XML dourado por versão** — golden files independentes por leiaute.
+- **Nenhuma regra fiscal no controller/serviço principal** e **nenhum `if` de
+  versão fora do registro de adaptadores** — o código recebe o `NfseLayoutPort`
+  ativo por injeção.
+
+---
+
 ## Fase 0 — Escopo e fontes
 
 ### NFSE-01 — Fontes oficiais e versionamento de leiaute/XSD ✅ PRONTA
