@@ -22,6 +22,30 @@ obrigatórios, segredos/certificados fora do repo e fora do alcance da LLM.
 
 ---
 
+## Regra transversal — arquitetura de troca de versão do leiaute
+
+Decisão da **NFSE-02** (registro completo em
+[`docs/fiscal/nfse-escopo.md`](fiscal/nfse-escopo.md)). Vale para **todas** as
+tarefas de NFS-e que gerem ou validem XML:
+
+- **DPS canônica separada dos leiautes** — o domínio não conhece XML, JAXB,
+  HTTP nem versão de leiaute.
+- **Um adaptador por versão, mesma interface** — cada leiaute implementa a
+  mesma porta (ex.: `NfseLayoutPort` com `gerarXml(dps)`, `validar(xml)` e
+  `versao()`); `1.02` como implementação ativa e `1.01` como rollback.
+- **Versão ativa por configuração** — `nfse.layout.version=1.02` (rollback
+  `1.01`).
+- **Ambiente por configuração, URL por versão/ambiente** — nenhum endpoint
+  hardcoded; URLs só com fonte oficial.
+- **XSDs por pasta versionada** — `src/main/resources/xsd/nfse/vX.YY/`, sem
+  sobrescrever versão anterior.
+- **Um XML dourado por versão** — golden files independentes por leiaute.
+- **Nenhuma regra fiscal no controller/serviço principal** e **nenhum `if` de
+  versão fora do registro de adaptadores** — o código recebe o `NfseLayoutPort`
+  ativo por injeção.
+
+---
+
 ## Fase 0 — Escopo e fontes
 
 ### NFSE-01 — Fontes oficiais e versionamento de leiaute/XSD ✅ PRONTA
@@ -83,6 +107,10 @@ obrigatórios, segredos/certificados fora do repo e fora do alcance da LLM.
 
 ### NFSE-03 — Modelo de domínio DPS/NFS-e
 
+- **Modularidade (NFSE-02):** este modelo é a **DPS canônica** da regra
+  transversal — única, sem XML/XSD, consumida pelos adaptadores de leiaute
+  (`NfseLayoutPort`), com `v1.02` primeiro e `v1.01` como segundo adaptador
+  (rollback).
 - **Objetivo:** modelar o domínio da DPS/NFS-e (prestador, tomador, serviço,
   valores, tributação) separado do domínio da NF-e, sem conceitos de
   XML/JAXB/HTTP e sem cálculo fiscal inventado: valores explícitos ou
@@ -97,18 +125,59 @@ obrigatórios, segredos/certificados fora do repo e fora do alcance da LLM.
 
 ### NFSE-04 — API de emissão `XML_ONLY`
 
+- **Modularidade (NFSE-02):** o controller/serviço principal não contém
+  regra fiscal nem `if` de versão; a versão ativa vem de
+  `nfse.layout.version` e o XML é gerado pelo adaptador registrado
+  (`NfseLayoutPort`), `v1.02` primeiro e `v1.01` como rollback.
 - **Objetivo:** endpoint REST que recebe o pedido de emissão, monta o domínio
   e devolve o XML da DPS gerado e validado, sem assinar nem transmitir
   (mesmo padrão `XML_ONLY` já usado na NF-e).
+- **Contrato público (decisão do Marcus em 2026-12-17; detalhe e exemplo em
+  `docs/fiscal/nfse-escopo.md` §6.9):**
+  - Endpoints: `POST /api/v1/nfse/xml` (`XML_ONLY` inicial, sem assinar nem
+    transmitir); `POST /api/v1/nfse/emissoes` (etapa posterior, mesmo payload,
+    assina e transmite); `GET /api/v1/nfse/{chaveAcesso}` (consulta);
+    `POST /api/v1/nfse/{chaveAcesso}/cancelamentos` (código e motivo).
+  - O POST recebe JSON canônico, sem tags XML e sem versão de leiaute no
+    payload, com `referenciaExterna`, `tomador`
+    (`tipoDocumento`/`documento`/`nome`/`email`), `servico`
+    (`codigoTributacaoNacional`, `codigoTributacaoMunicipal`, `descricao`,
+    `codigoMunicipioPrestacao`, `dataPrestacao`), `valores` (`valorServico`,
+    `descontoIncondicionado`, `valorDeducoes`) e `tributacao` (`iss` com
+    `retido`/`aliquota`; `ibsCbs` com `cst`/`cClassTrib`). Nomes finais são
+    validados contra o XSD na NFSE-03/05; valores fiscais são explícitos, sem
+    cálculo inventado.
+  - Prestador e certificado A1 não vão no POST: no MVP o prestador é
+    configurado no servidor e o certificado fica em cofre/ambiente; futuro
+    multi-prestador só via `prestadorId` de cadastro interno. Número/série da
+    DPS são gerados pelo servidor; o cliente envia `referenciaExterna` e, na
+    emissão, o header `Idempotency-Key`.
+  - Versão do leiaute é configuração, não payload:
+    `nfse.layout.version=1.02` (rollback `1.01`),
+    `nfse.ambiente=PRODUCAO_RESTRITA` e
+    `nfse.layout.allow-request-override=false`. O header opcional
+    `X-Nfse-Layout-Version` só funciona como override de teste/rollback, com
+    valores suportados e se habilitado; desligado em produção por padrão.
+    Ambiente é somente por configuração, nunca parâmetro da requisição. A
+    resposta sempre informa `layoutVersion` e `ambiente` usados.
 - **Dependências:** NFSE-03, NFSE-05.
 - **Critérios de aceite:**
+  - [ ] Contrato público acima implementado para `POST /api/v1/nfse/xml`,
+        incluindo resposta com `layoutVersion` e `ambiente` usados.
   - [ ] DTOs com Bean Validation e `ErrorResponse` padronizado.
   - [ ] Campo informado e não suportado é rejeitado explicitamente.
+  - [ ] Override `X-Nfse-Layout-Version` rejeitado quando desabilitado ou com
+        versão não suportada; ambiente não é aceito como parâmetro da
+        requisição.
   - [ ] Swagger/OpenAPI documentando o endpoint e os enums aceitos.
   - [ ] Testes de controller e de fluxo `XML_ONLY` ponta a ponta.
 
 ### NFSE-05 — Geração do XML da DPS + validação XSD + golden files
 
+- **Modularidade (NFSE-02):** geração/validação vivem no adaptador da
+  versão (`NfseLayoutPort.gerarXml/validar`), XSD na pasta versionada da
+  versão e **um XML dourado por versão**; `v1.02` primeiro, `v1.01` como
+  segundo adaptador (rollback), sem tocar nas versões antigas.
 - **Objetivo:** gerar o XML da DPS na ordem exata do leiaute vigente, validar
   contra o XSD oficial versionado e travar o resultado com golden files.
 - **Dependências:** NFSE-01 (XSDs), NFSE-03.
@@ -134,6 +203,12 @@ obrigatórios, segredos/certificados fora do repo e fora do alcance da LLM.
   - [ ] Destinatário (`indDest`/`dest`) na raiz da DPS, após o tomador,
         conforme o leiaute 1.02.
   - [ ] Golden XMLs cobrindo: com IBS/CBS, CST 400/410/820 e destinatário.
+  - [ ] Desligamento do PIS/Cofins (pendência P7 em
+        `docs/fiscal/nfse-escopo.md` §8): a regra do validador para
+        `tribFed/piscofins` em fato gerador de 2027 ainda não foi localizada
+        em fonte oficial — não assumir remoção nem zeramento. Golden XMLs
+        com e sem `piscofins` (grupo opcional na DPS canônica, NFSE-03) e
+        teste em Produção Restrita registrando o comportamento do validador.
   - [ ] Fonte, versão e vigência citadas no PR e em `docs/fiscal/`.
 
 ## Fase 2 — Assinatura e transmissão (homologação)
