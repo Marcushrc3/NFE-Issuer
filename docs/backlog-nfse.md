@@ -117,11 +117,15 @@ tarefas de NFS-e que gerem ou validem XML:
   derivados apenas de regra com fonte registrada.
 - **Dependências:** NFSE-01, NFSE-02 (escopo mínimo).
 - **Critérios de aceite:**
-  - [ ] Agregado e value objects com invariantes testadas (obrigatoriedade,
+  - [x] Agregado e value objects com invariantes testadas (obrigatoriedade,
         formatos e limites conforme leiaute vigente).
-  - [ ] Nenhum acoplamento com classes de NF-e; compartilhamento só de
+  - [x] Nenhum acoplamento com classes de NF-e; compartilhamento só de
         infraestrutura comum, justificado no PR.
-  - [ ] Testes unitários das invariantes; suíte completa verde.
+  - [x] Testes unitários das invariantes; suíte completa verde.
+  - Implementado em `com.example.nfse.domain.Dps` (records aninhados,
+    `tribFed/piscofins` opcional conforme P7) com `DpsTest`. Próximo passo
+    para testar o XML: NFSE-05 (geração/validação XSD) e NFSE-04
+    (`POST /api/v1/nfse/xml`).
 
 ### NFSE-04 — API de emissão `XML_ONLY`
 
