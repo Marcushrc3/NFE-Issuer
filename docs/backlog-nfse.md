@@ -107,6 +107,10 @@ tarefas de NFS-e que gerem ou validem XML:
 
 ### NFSE-03 — Modelo de domínio DPS/NFS-e
 
+- **Modularidade (NFSE-02):** este modelo é a **DPS canônica** da regra
+  transversal — única, sem XML/XSD, consumida pelos adaptadores de leiaute
+  (`NfseLayoutPort`), com `v1.02` primeiro e `v1.01` como segundo adaptador
+  (rollback).
 - **Objetivo:** modelar o domínio da DPS/NFS-e (prestador, tomador, serviço,
   valores, tributação) separado do domínio da NF-e, sem conceitos de
   XML/JAXB/HTTP e sem cálculo fiscal inventado: valores explícitos ou
@@ -121,6 +125,10 @@ tarefas de NFS-e que gerem ou validem XML:
 
 ### NFSE-04 — API de emissão `XML_ONLY`
 
+- **Modularidade (NFSE-02):** o controller/serviço principal não contém
+  regra fiscal nem `if` de versão; a versão ativa vem de
+  `nfse.layout.version` e o XML é gerado pelo adaptador registrado
+  (`NfseLayoutPort`), `v1.02` primeiro e `v1.01` como rollback.
 - **Objetivo:** endpoint REST que recebe o pedido de emissão, monta o domínio
   e devolve o XML da DPS gerado e validado, sem assinar nem transmitir
   (mesmo padrão `XML_ONLY` já usado na NF-e).
@@ -133,6 +141,10 @@ tarefas de NFS-e que gerem ou validem XML:
 
 ### NFSE-05 — Geração do XML da DPS + validação XSD + golden files
 
+- **Modularidade (NFSE-02):** geração/validação vivem no adaptador da
+  versão (`NfseLayoutPort.gerarXml/validar`), XSD na pasta versionada da
+  versão e **um XML dourado por versão**; `v1.02` primeiro, `v1.01` como
+  segundo adaptador (rollback), sem tocar nas versões antigas.
 - **Objetivo:** gerar o XML da DPS na ordem exata do leiaute vigente, validar
   contra o XSD oficial versionado e travar o resultado com golden files.
 - **Dependências:** NFSE-01 (XSDs), NFSE-03.

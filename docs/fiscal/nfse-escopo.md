@@ -8,6 +8,8 @@
 > como **pendência**, nunca como especificação.
 >
 > **Data:** 2026-12-11. **Fontes oficiais consultadas:** 2026-12-11.
+> **Complemento:** 2026-12-17 — fonte municipal do Rio (§2.3) e item de
+> atenção NT 008 v1.03/DANFSe (§9), sem alterar as decisões registradas.
 
 ---
 
@@ -78,6 +80,24 @@ plataforma NFS-e nacional.
 > operacional exato de cada data para o emissor (ex.: início da obrigação de
 > emitir em produção) permanece sujeito a confirmação quando for necessário
 > operar em Produção.
+
+### 2.3 Fonte oficial municipal — emissão exclusiva no padrão nacional
+
+- **Órgão:** Secretaria Municipal de Fazenda do Rio de Janeiro.
+- **Título:** Emissão do ISS na Prefeitura do Rio terá mudança a partir de
+  1º de janeiro de 2026.
+- **URL:** https://fazenda.prefeitura.rio/noticias/emissao-do-iss-na-prefeitura-do-rio-tera-mudanca-a-partir-de-1o-de-janeiro-de-2026/
+- **Data da consulta:** 2026-12-17.
+- **Afirmações da página:** desde **01/01/2026**, os contribuintes do ISS
+  estabelecidos no município emitem a NFS-e **exclusivamente no padrão
+  nacional**, pelo Emissor Nacional (gov.br/nfse); a Nota Carioca permanece
+  apenas para consulta, inclusão, cancelamento e substituição de notas de
+  competências até dezembro de 2025. A página indica ainda o portal
+  municipal da transição (https://nfsenacional.prefeitura.rio/), com
+  manuais e acesso ao ambiente de testes.
+- **Consequência para o MVP:** o canal de emissão do Rio é o ambiente
+  nacional (Sefin Nacional/ADN), não um webservice municipal próprio; não
+  há integração com a Nota Carioca no MVP.
 
 ---
 
@@ -219,6 +239,8 @@ domínio a uma versão específica e sem espalhar lógica de versão pelo códig
 | 2 | CGNFS-e / RFB | Lista de municípios aderentes (`municipios-aderentes-20261124.xlsx`) | https://www.gov.br/nfse/pt-br/municipios/monitoramento-adesoes/municipios-aderentes-20261124.xlsx | 2026-12-11 |
 | 3 | CGNFS-e / RFB | Como conveniar-se (processo de adesão municipal) | https://www.gov.br/nfse/pt-br/municipios/como-conveniar-se | 2026-12-11 |
 | 4 | CGNFS-e / RFB | Documentação técnica — ambientes (Produção Restrita / Produção) | `docs/fiscal/nfse-fontes.md` §5 | 2026-12-10 |
+| 5 | Secretaria Municipal de Fazenda do Rio de Janeiro | Emissão do ISS na Prefeitura do Rio terá mudança a partir de 1º de janeiro de 2026 | https://fazenda.prefeitura.rio/noticias/emissao-do-iss-na-prefeitura-do-rio-tera-mudanca-a-partir-de-1o-de-janeiro-de-2026/ | 2026-12-17 |
+| 6 | RFB / CGIBS | Ato Técnico Conjunto nº 15/2026 (09/12/2026, DOU 11/12/2026) — aprova a NT SE/CGNFS-e nº 008 v1.03 (DANFSe) | documentação em gov.br/nfse e cgibs.gov.br; RTC: https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc | registrado em 2026-12-11 |
 
 ---
 
@@ -238,7 +260,25 @@ Estas pendências **não bloqueiam** as fases seguintes que não dependem delas
 
 ---
 
-## 9. Limites desta tarefa
+## 9. Item de atenção — NT 008 v1.03 / DANFSe
+
+- O **Ato Técnico Conjunto nº 15/2026, de 09/12/2026** (publicado no DOU
+  em 11/12/2026, em vigor desde a publicação) aprova a **NT SE/CGNFS-e
+  nº 008 v1.03** (nota datada de 02/12/2026), que padroniza as
+  especificações do **DANFSe** — documento auxiliar da NFS-e — incluindo os
+  campos de IBS e CBS. Documentação técnica oficial (RTC):
+  https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc
+- A NT 008 v1.03 **não muda a DPS nem o switch de leiaute 1.01 ↔ 1.02**:
+  mexe na representação auxiliar, que entra na parte de **consulta** do MVP
+  (NFSE-09) e na geração do DANFSe (NFSE-13).
+- Ao implementar consulta/DANFSe, usar a **NT 008 v1.03 como referência
+  vigente**, não a v1.02.
+- Exemplo do risco que motivou a regra de modularidade: versão publicada
+  fora do cronograma esperado, com leiaute auxiliar atualizado.
+
+---
+
+## 10. Limites desta tarefa
 
 - Este documento registra **decisões de escopo/ambiente** e a **regra de
   arquitetura de troca de versão**. **Nenhum adaptador, controller, serviço ou
