@@ -132,10 +132,43 @@ tarefas de NFS-e que gerem ou validem XML:
 - **Objetivo:** endpoint REST que recebe o pedido de emissão, monta o domínio
   e devolve o XML da DPS gerado e validado, sem assinar nem transmitir
   (mesmo padrão `XML_ONLY` já usado na NF-e).
+- **Contrato público (decisão do Marcus em 2026-12-17; detalhe e exemplo em
+  `docs/fiscal/nfse-escopo.md` §6.9):**
+  - Endpoints: `POST /api/v1/nfse/xml` (`XML_ONLY` inicial, sem assinar nem
+    transmitir); `POST /api/v1/nfse/emissoes` (etapa posterior, mesmo payload,
+    assina e transmite); `GET /api/v1/nfse/{chaveAcesso}` (consulta);
+    `POST /api/v1/nfse/{chaveAcesso}/cancelamentos` (código e motivo).
+  - O POST recebe JSON canônico, sem tags XML e sem versão de leiaute no
+    payload, com `referenciaExterna`, `tomador`
+    (`tipoDocumento`/`documento`/`nome`/`email`), `servico`
+    (`codigoTributacaoNacional`, `codigoTributacaoMunicipal`, `descricao`,
+    `codigoMunicipioPrestacao`, `dataPrestacao`), `valores` (`valorServico`,
+    `descontoIncondicionado`, `valorDeducoes`) e `tributacao` (`iss` com
+    `retido`/`aliquota`; `ibsCbs` com `cst`/`cClassTrib`). Nomes finais são
+    validados contra o XSD na NFSE-03/05; valores fiscais são explícitos, sem
+    cálculo inventado.
+  - Prestador e certificado A1 não vão no POST: no MVP o prestador é
+    configurado no servidor e o certificado fica em cofre/ambiente; futuro
+    multi-prestador só via `prestadorId` de cadastro interno. Número/série da
+    DPS são gerados pelo servidor; o cliente envia `referenciaExterna` e, na
+    emissão, o header `Idempotency-Key`.
+  - Versão do leiaute é configuração, não payload:
+    `nfse.layout.version=1.02` (rollback `1.01`),
+    `nfse.ambiente=PRODUCAO_RESTRITA` e
+    `nfse.layout.allow-request-override=false`. O header opcional
+    `X-Nfse-Layout-Version` só funciona como override de teste/rollback, com
+    valores suportados e se habilitado; desligado em produção por padrão.
+    Ambiente é somente por configuração, nunca parâmetro da requisição. A
+    resposta sempre informa `layoutVersion` e `ambiente` usados.
 - **Dependências:** NFSE-03, NFSE-05.
 - **Critérios de aceite:**
+  - [ ] Contrato público acima implementado para `POST /api/v1/nfse/xml`,
+        incluindo resposta com `layoutVersion` e `ambiente` usados.
   - [ ] DTOs com Bean Validation e `ErrorResponse` padronizado.
   - [ ] Campo informado e não suportado é rejeitado explicitamente.
+  - [ ] Override `X-Nfse-Layout-Version` rejeitado quando desabilitado ou com
+        versão não suportada; ambiente não é aceito como parâmetro da
+        requisição.
   - [ ] Swagger/OpenAPI documentando o endpoint e os enums aceitos.
   - [ ] Testes de controller e de fluxo `XML_ONLY` ponta a ponta.
 

@@ -229,6 +229,90 @@ domínio a uma versão específica e sem espalhar lógica de versão pelo códig
 - Nenhum `if (versao.equals("1.02"))` espalhado em controller, serviço ou
   mapeadores; o código recebe o `NfseLayoutPort` ativo por injeção.
 
+### 6.9 Contrato público da API (decisão do Marcus em 2026-12-17)
+
+Este contrato define como um cliente usa a API. Ele é **canônico e estável
+entre versões de leiaute**: o cliente não envia tags XML nem número de versão
+no payload, e uma troca/rollback de leiaute não exige mudança no cliente.
+
+#### Endpoints
+
+| Método e rota | Uso |
+|---|---|
+| `POST /api/v1/nfse/xml` | Etapa inicial `XML_ONLY` (NFSE-04): gera e valida o XML da DPS, **sem assinar nem transmitir**. |
+| `POST /api/v1/nfse/emissoes` | Etapa posterior, com o **mesmo payload**: assina e transmite. |
+| `GET /api/v1/nfse/{chaveAcesso}` | Consulta da NFS-e. |
+| `POST /api/v1/nfse/{chaveAcesso}/cancelamentos` | Cancelamento, informando código e motivo. |
+
+#### Payload do POST
+
+O POST recebe JSON canônico com os grupos `referenciaExterna`, `tomador`,
+`servico`, `valores` e `tributacao`. Exemplo **fictício e ilustrativo**
+(códigos e alíquota do exemplo não são regra fiscal):
+
+```json
+{
+  "referenciaExterna": "pedido-123",
+  "tomador": {
+    "tipoDocumento": "CNPJ",
+    "documento": "00000000000100",
+    "nome": "Empresa Exemplo LTDA",
+    "email": "financeiro@exemplo.com.br"
+  },
+  "servico": {
+    "codigoTributacaoNacional": "010101",
+    "codigoTributacaoMunicipal": "010101",
+    "descricao": "Desenvolvimento de software",
+    "codigoMunicipioPrestacao": "3304557",
+    "dataPrestacao": "2026-12-17"
+  },
+  "valores": {
+    "valorServico": 1500.00,
+    "descontoIncondicionado": 0.00,
+    "valorDeducoes": 0.00
+  },
+  "tributacao": {
+    "iss": { "retido": false, "aliquota": 5.00 },
+    "ibsCbs": { "cst": "000", "cClassTrib": "000001" }
+  }
+}
+```
+
+Regras do payload:
+
+- Os nomes finais dos campos serão validados contra o XSD oficial na
+  NFSE-03/05; este exemplo não substitui a fonte oficial do leiaute.
+- Campo desconhecido ou informado e não suportado é **rejeitado
+  explicitamente**, nunca descartado em silêncio.
+- Valores fiscais são **explícitos**; a API não inventa cálculo tributário.
+  Derivação só com regra de fonte oficial registrada.
+- **Prestador e certificado A1 não vão no POST.** No MVP, o prestador fica
+  configurado no servidor e o certificado em cofre/variável de ambiente do
+  operador. Se houver multi-prestador no futuro, o payload enviará apenas um
+  `prestadorId` referenciando cadastro interno — nunca certificado ou senha.
+- Número/série da DPS são gerados pelo servidor. O cliente envia
+  `referenciaExterna` e, na emissão, o header `Idempotency-Key`.
+
+#### Versão do leiaute e ambiente são configuração, não payload
+
+```properties
+nfse.layout.version=1.02
+nfse.ambiente=PRODUCAO_RESTRITA
+nfse.layout.allow-request-override=false
+```
+
+- A versão ativa vem de `nfse.layout.version` (`1.02`, com `1.01` como
+  rollback). Trocar/rollback é mudar a configuração; o JSON do cliente não
+  muda e o adaptador interno correspondente é selecionado no registro.
+- O header opcional `X-Nfse-Layout-Version` é apenas válvula de escape para
+  teste/rollback: aceita somente valores suportados e somente quando
+  `nfse.layout.allow-request-override=true`. Em produção, o override fica
+  **desligado por padrão**.
+- O ambiente (`PRODUCAO_RESTRITA` / Produção) é **somente por configuração**,
+  nunca parâmetro da requisição, para ninguém emitir em produção por engano.
+- Toda resposta informa `layoutVersion` e `ambiente` efetivamente usados,
+  para auditoria.
+
 ---
 
 ## 7. Fontes oficiais utilizadas nesta tarefa
