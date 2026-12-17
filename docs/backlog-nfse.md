@@ -170,6 +170,12 @@ tarefas de NFS-e que gerem ou validem XML:
   - [ ] Destinatário (`indDest`/`dest`) na raiz da DPS, após o tomador,
         conforme o leiaute 1.02.
   - [ ] Golden XMLs cobrindo: com IBS/CBS, CST 400/410/820 e destinatário.
+  - [ ] Desligamento do PIS/Cofins (pendência P7 em
+        `docs/fiscal/nfse-escopo.md` §8): a regra do validador para
+        `tribFed/piscofins` em fato gerador de 2027 ainda não foi localizada
+        em fonte oficial — não assumir remoção nem zeramento. Golden XMLs
+        com e sem `piscofins` (grupo opcional na DPS canônica, NFSE-03) e
+        teste em Produção Restrita registrando o comportamento do validador.
   - [ ] Fonte, versão e vigência citadas no PR e em `docs/fiscal/`.
 
 ## Fase 2 — Assinatura e transmissão (homologação)
