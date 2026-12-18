@@ -26,3 +26,23 @@ nfe:
     keystore-path: ${NFE_SIGNING_KEYSTORE_PATH:}
     keystore-password: ${NFE_SIGNING_KEYSTORE_PASSWORD:}
     alias: ${NFE_SIGNING_ALIAS:}
+
+nfse:
+  # NFSE-04 (XML_ONLY): versão e ambiente só por configuração, nunca no payload.
+  # Defaults abaixo são FICTÍCIOS, apenas para testar a geração do XML localmente.
+  ambiente: ${NFSE_AMBIENTE:PRODUCAO_RESTRITA}
+  layout:
+    version: ${NFSE_LAYOUT_VERSION:1.02}
+    allow-request-override: ${NFSE_LAYOUT_ALLOW_REQUEST_OVERRIDE:false}
+  prestador:
+    cnpj: ${NFSE_PRESTADOR_CNPJ:00000000000100}
+    nome: ${NFSE_PRESTADOR_NOME:Prestador Exemplo LTDA}
+    inscricao-municipal: ${NFSE_PRESTADOR_INSCRICAO_MUNICIPAL:}
+    codigo-municipio: ${NFSE_PRESTADOR_CODIGO_MUNICIPIO:3304557}
+  emissao:
+    serie: ${NFSE_DPS_SERIE:1}
+    numero-inicial: ${NFSE_DPS_NUMERO_INICIAL:1}
+    ver-aplic: ${NFSE_VER_APLIC:NFE-Issuer 0.1}
+    op-simp-nac: ${NFSE_OP_SIMP_NAC:1}
+    reg-esp-trib: ${NFSE_REG_ESP_TRIB:0}
+    trib-issqn: ${NFSE_TRIB_ISSQN:1}

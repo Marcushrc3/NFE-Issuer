@@ -221,6 +221,39 @@ Enums currently accepted: `operationType` (`IMPORT`, `TRANSFER`, `EXPORT`), `pro
 
 `EMIT` does **not** fabricate anything: signing credentials and a SEFAZ transmitter must be configured, otherwise the request fails with a controlled configuration error (`500`).
 
+### `POST /api/v1/nfse/xml` — gerar o XML da DPS da NFS-e (XML_ONLY)
+
+Etapa inicial da NFS-e nacional (NFSE-04): recebe o JSON canônico do contrato
+registrado em `docs/fiscal/nfse-escopo.md` §6.9, gera o XML da DPS no leiaute
+configurado (`nfse.layout.version=1.02`), valida contra o XSD oficial e devolve
+o XML. **Não assina, não transmite e não persiste.** Prestador, versão do
+leiaute e ambiente vêm da configuração do servidor (`nfse.*` em
+`application.yml`, com defaults fictícios para teste local) — nunca do payload.
+
+Teste local (dados fictícios):
+
+```bash
+mvn spring-boot:run
+curl -s -X POST http://localhost:8080/api/v1/nfse/xml \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "referenciaExterna": "pedido-123",
+    "tomador": {"tipoDocumento": "CNPJ", "documento": "00000000000200",
+                "nome": "Empresa Exemplo LTDA", "email": "financeiro@exemplo.com.br"},
+    "servico": {"codigoTributacaoNacional": "010101", "codigoTributacaoMunicipal": "101",
+                "descricao": "Desenvolvimento de software",
+                "codigoMunicipioPrestacao": "3304557", "dataPrestacao": "2026-12-17"},
+    "valores": {"valorServico": 1500.00, "descontoIncondicionado": 0.00, "valorDeducoes": 0.00},
+    "tributacao": {"iss": {"retido": false, "aliquota": 5.00},
+                   "ibsCbs": {"cst": "000", "cClassTrib": "000001"}}
+  }'
+```
+
+A resposta traz `status=XML_GERADO`, `layoutVersion`, `ambiente`, série/número
+gerados pelo servidor e o `xml`. Campo desconhecido é rejeitado (400); o header
+`X-Nfse-Layout-Version` só funciona com
+`nfse.layout.allow-request-override=true`.
+
 ## Testing
 
 ```bash
