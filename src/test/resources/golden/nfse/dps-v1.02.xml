@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02">
+  <infDPS Id="DPS330455720000000000010000001000000000000001">
+    <tpAmb>2</tpAmb>
+    <dhEmi>2026-12-17T10:00:00-03:00</dhEmi>
+    <verAplic>NFE-Issuer 0.1</verAplic>
+    <serie>1</serie>
+    <nDPS>1</nDPS>
+    <dCompet>2026-12-17</dCompet>
+    <tpEmit>1</tpEmit>
+    <finNFSe>0</finNFSe>
+    <cLocEmi>3304557</cLocEmi>
+    <prest>
+      <CNPJ>00000000000100</CNPJ>
+      <xNome>Prestador Exemplo LTDA</xNome>
+      <regTrib>
+        <opSimpNac>1</opSimpNac>
+        <regEspTrib>0</regEspTrib>
+      </regTrib>
+    </prest>
+    <toma>
+      <CNPJ>00000000000200</CNPJ>
+      <xNome>Empresa Exemplo LTDA</xNome>
+      <email>financeiro@exemplo.com.br</email>
+    </toma>
+    <indDest>0</indDest>
+    <serv>
+      <locPrest>
+        <cLocPrestacao>3304557</cLocPrestacao>
+      </locPrest>
+      <cServ>
+        <cTribNac>010101</cTribNac>
+        <cTribMun>101</cTribMun>
+        <xDescServ>Desenvolvimento de software</xDescServ>
+      </cServ>
+    </serv>
+    <valores>
+      <vServPrest>
+        <vServ>1500.00</vServ>
+      </vServPrest>
+      <trib>
+        <tribMun>
+          <tribISSQN>1</tribISSQN>
+          <tpRetISSQN>1</tpRetISSQN>
+          <pAliq>5.00</pAliq>
+        </tribMun>
+        <totTrib>
+          <indTotTrib>0</indTotTrib>
+        </totTrib>
+      </trib>
+    </valores>
+    <IBSCBS>
+      <valores>
+        <trib>
+          <CST>000</CST>
+          <cClassTrib>000001</cClassTrib>
+        </trib>
+      </valores>
+    </IBSCBS>
+  </infDPS>
+</DPS>

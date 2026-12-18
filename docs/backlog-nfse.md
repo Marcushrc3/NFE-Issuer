@@ -186,13 +186,19 @@ tarefas de NFS-e que gerem ou validem XML:
   contra o XSD oficial versionado e travar o resultado com golden files.
 - **Dependências:** NFSE-01 (XSDs), NFSE-03.
 - **Critérios de aceite:**
-  - [ ] Mapeamento domínio → XML completo para o escopo do MVP, sem perda
+  - [x] Mapeamento domínio → XML completo para o escopo do MVP, sem perda
         silenciosa de campo.
-  - [ ] Validação XSD local antes de qualquer retorno/transmissão; erro de
+  - [x] Validação XSD local antes de qualquer retorno/transmissão; erro de
         schema vira erro de cliente classificado, não 500 genérico.
-  - [ ] Golden XMLs dos cenários principais em `src/test/resources/golden/`,
+  - [x] Golden XMLs dos cenários principais em `src/test/resources/golden/`,
         com teste que acusa qualquer mudança de saída.
-  - [ ] Parsing endurecido (XXE/DOCTYPE rejeitados) onde houver leitura de XML.
+  - [x] Parsing endurecido (XXE/DOCTYPE rejeitados) onde houver leitura de XML.
+  - Implementado: `NfseLayoutPort` + `NfseLayoutV102Adapter` (geração na
+    ordem do XSD, validação local, DOCTYPE/XXE rejeitados), golden
+    `src/test/resources/golden/nfse/dps-v1.02.xml` e testes focados.
+    Ajustes mínimos na canônica exigidos pelo XSD: CST no grupo
+    `piscofins` e `cTribMun` com 3 dígitos. Próximo passo: NFSE-04
+    (`POST /api/v1/nfse/xml`) para testar a emissão do XML.
 
 ### NFSE-06 — IBS/CBS na DPS (NT 009, leiaute 1.02)
 

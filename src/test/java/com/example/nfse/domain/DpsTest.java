@@ -21,7 +21,7 @@ class DpsTest {
                 "pedido-123",
                 new Prestador("00.000.000/0001-00", "Prestador Exemplo LTDA", null, "3304557"),
                 new Tomador(TipoDocumento.CNPJ, "00000000000100", "Empresa Exemplo LTDA", "financeiro@exemplo.com.br"),
-                new Servico("010101", "010101", "Desenvolvimento de software", "3304557", LocalDate.of(2026, 12, 17)),
+                new Servico("010101", "101", "Desenvolvimento de software", "3304557", LocalDate.of(2026, 12, 17)),
                 new Valores(new BigDecimal("1500.00"), null, null),
                 new Tributacao(
                         new Tributacao.Iss(false, new BigDecimal("5.00")),
@@ -42,7 +42,7 @@ class DpsTest {
         Tributacao tributacao = new Tributacao(
                 new Tributacao.Iss(true, new BigDecimal("2.00")),
                 null,
-                new Tributacao.PisCofins(new BigDecimal("9.75"), new BigDecimal("45.00")));
+                new Tributacao.PisCofins("01", new BigDecimal("9.75"), new BigDecimal("45.00")));
         assertThat(tributacao.pisCofins().valorCofins()).isEqualByComparingTo("45.00");
     }
 

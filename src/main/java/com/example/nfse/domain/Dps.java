@@ -67,7 +67,7 @@ public record Dps(
         public Servico {
             codigoTributacaoNacional = digitos(codigoTributacaoNacional, "servico.codigoTributacaoNacional", 6);
             codigoTributacaoMunicipal = codigoTributacaoMunicipal == null || codigoTributacaoMunicipal.isBlank()
-                    ? null : digitos(codigoTributacaoMunicipal, "servico.codigoTributacaoMunicipal", 6);
+                    ? null : digitos(codigoTributacaoMunicipal, "servico.codigoTributacaoMunicipal", 3);
             descricao = texto(descricao, "servico.descricao");
             codigoMunicipioPrestacao = digitos(codigoMunicipioPrestacao, "servico.codigoMunicipioPrestacao", 7);
             Objects.requireNonNull(dataPrestacao, "servico.dataPrestacao");
@@ -112,9 +112,10 @@ public record Dps(
             }
         }
 
-        /** Grupo opcional (P7): presente só quando informado. */
-        public record PisCofins(BigDecimal valorPis, BigDecimal valorCofins) {
+        /** Grupo opcional (P7): presente só quando informado; CST exigido pelo leiaute. */
+        public record PisCofins(String cst, BigDecimal valorPis, BigDecimal valorCofins) {
             public PisCofins {
+                cst = digitos(cst, "tributacao.pisCofins.cst", 2);
                 valorPis = dinheiro(valorPis, "tributacao.pisCofins.valorPis");
                 valorCofins = dinheiro(valorCofins, "tributacao.pisCofins.valorCofins");
             }
