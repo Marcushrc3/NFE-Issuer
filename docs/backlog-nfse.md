@@ -166,15 +166,22 @@ tarefas de NFS-e que gerem ou validem XML:
     resposta sempre informa `layoutVersion` e `ambiente` usados.
 - **Dependências:** NFSE-03, NFSE-05.
 - **Critérios de aceite:**
-  - [ ] Contrato público acima implementado para `POST /api/v1/nfse/xml`,
+  - [x] Contrato público acima implementado para `POST /api/v1/nfse/xml`,
         incluindo resposta com `layoutVersion` e `ambiente` usados.
-  - [ ] DTOs com Bean Validation e `ErrorResponse` padronizado.
-  - [ ] Campo informado e não suportado é rejeitado explicitamente.
-  - [ ] Override `X-Nfse-Layout-Version` rejeitado quando desabilitado ou com
+  - [x] DTOs com Bean Validation e `ErrorResponse` padronizado.
+  - [x] Campo informado e não suportado é rejeitado explicitamente.
+  - [x] Override `X-Nfse-Layout-Version` rejeitado quando desabilitado ou com
         versão não suportada; ambiente não é aceito como parâmetro da
         requisição.
-  - [ ] Swagger/OpenAPI documentando o endpoint e os enums aceitos.
-  - [ ] Testes de controller e de fluxo `XML_ONLY` ponta a ponta.
+  - [x] Swagger/OpenAPI documentando o endpoint e os enums aceitos.
+  - [x] Testes de controller e de fluxo `XML_ONLY` ponta a ponta.
+
+  - Implementado: `POST /api/v1/nfse/xml` (`NfseXmlController` +
+    `NfseXmlService` + `NfseConfiguration`), prestador/versão/ambiente por
+    configuração `nfse.*` com defaults fictícios para teste local,
+    número/série gerados no servidor, campo desconhecido rejeitado e
+    curl de teste no `README.md`. Sem assinar, transmitir ou persistir.
+    Próximo passo: NFSE-06 (IBS/CBS detalhado) e NFSE-07 (assinatura).
 
 ### NFSE-05 — Geração do XML da DPS + validação XSD + golden files
 
