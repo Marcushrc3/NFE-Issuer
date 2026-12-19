@@ -226,6 +226,26 @@ src/main/resources/xsd/nfse/v1.02/
 
 ---
 
+### Assinatura XMLDSig da DPS (NFSE-07, consulta em 2026-12-19)
+
+- Estrutura no XSD oficial v1.02 versionado: `TCDPS` = `infDPS` +
+  `ds:Signature` opcional (`tiposComplexos_v1.02.xsd`), `infDPS` com
+  atributo `Id` obrigatório. A assinatura é envelopada: `Signature`
+  irmão de `infDPS`, `Reference URI="#<Id do infDPS>"`, transformações
+  enveloped-signature + C14N 1.0, canonicalização C14N 1.0 e `KeyInfo`
+  só com o certificado do assinante (EndCertOnly), sem prefixo `ds:`.
+- Algoritmo: o padrão de assinatura descrito nos manuais de integração
+  da NFS-e padrão nacional é RSA-SHA1 com digest SHA-1. Há integrações
+  em produção usando RSA-SHA256/SHA-256, e a página oficial
+  "Documentação Atual" (gov.br/nfse, modificada em 18/12/2026) não
+  expõe o texto do manual de assinatura para confirmar um único
+  algoritmo. Decisão registrada: padrão `SHA1` (manual) com `SHA256`
+  como opção explícita de configuração
+  (`nfse.assinatura.algoritmo`), sem presumir aceitação — confirmar em
+  Produção Restrita na NFSE-08 e registrar aqui o resultado.
+- Certificado: A1 ICP-Brasil do prestador (ou matriz/CPF conforme o
+  perfil), só via ambiente/cofre; nunca no repo.
+
 ## 10. Limites desta tarefa
 
 - Nenhum endpoint, código, regra de rejeição, alíquota ou comportamento fiscal

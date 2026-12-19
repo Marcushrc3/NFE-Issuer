@@ -248,10 +248,24 @@ tarefas de NFS-e que gerem ou validem XML:
   não presumir que são idênticos aos da NF-e).
 - **Dependências:** NFSE-05.
 - **Critérios de aceite:**
-  - [ ] Credenciais só via ambiente/cofre; certificado de teste apenas
+  - [x] Credenciais só via ambiente/cofre; certificado de teste apenas
         autoassinado e marcado como test-only.
-  - [ ] XML assinado validado contra o XSD completo.
-  - [ ] Sem configuração de assinatura, erro controlado e explícito.
+  - [x] XML assinado validado contra o XSD completo.
+  - [x] Sem configuração de assinatura, erro controlado e explícito.
+  - Implementado: `NfseDpsSigner` (enveloped, `Signature` irmão de
+    `infDPS` sem prefixo, `Reference URI="#Id"`, transforms
+    enveloped + C14N 1.0, `KeyInfo` EndCertOnly) e
+    `NfseXmlService.gerarXmlAssinado`, que valida o XML assinado contra
+    o XSD completo da versão. A1 (PKCS#12) só via
+    `nfse.assinatura.certificado-path/senha` (ambiente/cofre); sem
+    configuração, erro controlado e o `XML_ONLY` segue sem assinar.
+    Algoritmo padrão do manual: RSA-SHA1/SHA-1; RSA-SHA256/SHA-256 é
+    opção explícita (`nfse.assinatura.algoritmo=SHA256`) porque há
+    divergência entre fontes — confirmar qual a Sefin aceita em
+    Produção Restrita na NFSE-08 (fontes em
+    `docs/fiscal/nfse-fontes.md` §9). Certificado de teste autoassinado
+    test-only já versionado (`src/test/resources/testcert/nfe-test.p12`).
+    Próximo passo: NFSE-08 (transmissão em homologação).
 
 ### NFSE-08 — Transmissão em homologação
 

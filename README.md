@@ -265,6 +265,14 @@ o detalhe de IBS/CBS acima (`detalhe.tributacaoRegular` e
 o `codigoIndicadorOperacao` são rejeitados (`ind_gIBSCBS=0`, NT 009 item
 2.16). Códigos do exemplo são fictícios, só para teste local do XML.
 
+Assinatura (NFSE-07): o endpoint acima continua `XML_ONLY` e não assina.
+A assinatura XMLDSig da DPS existe no serviço
+(`NfseXmlService.gerarXmlAssinado`) para a etapa de emissão: A1 (PKCS#12)
+só via ambiente/cofre (`NFSE_CERTIFICADO_PATH`/`NFSE_CERTIFICADO_SENHA`),
+algoritmo padrão do manual RSA-SHA1 (`NFSE_ASSINATURA_ALGORITMO=SHA256` é
+opção explícita a confirmar em Produção Restrita). Sem certificado
+configurado, assinar devolve erro controlado. Transmissão é a NFSE-08.
+
 ## Testing
 
 ```bash
