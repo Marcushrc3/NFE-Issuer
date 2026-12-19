@@ -117,7 +117,7 @@ public class NfseXmlService {
      */
     @ConfigurationProperties(prefix = "nfse")
     public record Properties(Ambiente ambiente, Layout layout, Prestador prestador, Emissao emissao,
-                             Assinatura assinatura) {
+                             Assinatura assinatura, Transmissao transmissao) {
 
         public record Layout(String version, boolean allowRequestOverride) {
         }
@@ -136,6 +136,14 @@ public class NfseXmlService {
          */
         public record Assinatura(String certificadoPath, String certificadoSenha,
                                  NfseDpsSigner.Algoritmo algoritmo) {
+        }
+
+        /**
+         * Transmissão Sefin Nacional (NFSE-08): opt-in, desligada por
+         * padrão. {@code baseUrl} é a base oficial do ambiente
+         * configurado (Produção Restrita nesta etapa).
+         */
+        public record Transmissao(boolean enabled, String baseUrl, long timeoutSegundos) {
         }
     }
 }

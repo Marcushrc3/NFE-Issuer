@@ -82,8 +82,8 @@ tarefas de NFS-e que gerem ou validem XML:
   ver `docs/fiscal/nfse-fontes.md` §9. Em resumo:
   1. Data de desligamento do leiaute 1.01 (NT004+NT007) em Produção — não
      publicada na fonte oficial; 1.01 e 1.02 operam em paralelo.
-  2. Endpoint de Produção Restrita (homologação) da Sefin Nacional v1.02 —
-     confirmar na página de homologação antes da NFSE-08.
+  2. Endpoint de Produção Restrita confirmado na NFSE-08 (ver
+     `docs/fiscal/nfse-fontes.md` §5).
   3. Obrigatoriedade do leiaute 1.02 por emissor — depende do cronograma do
      Ato Conjunto RFB/CGIBS nº 7/2026.
   4. Anexo VIII (NBS × cClassTrib × cIndOp) — marcado "em desenvolvimento".
@@ -276,12 +276,24 @@ tarefas de NFS-e que gerem ou validem XML:
   autorização.
 - **Dependências:** NFSE-02, NFSE-07.
 - **Critérios de aceite:**
-  - [ ] Transmissão opt-in por configuração; padrão desligado.
-  - [ ] TLS com validação de certificado ativa (cadeia oficial quando
+  - [x] Transmissão opt-in por configuração; padrão desligado.
+  - [x] TLS com validação de certificado ativa (cadeia oficial quando
         aplicável), sem bypass.
-  - [ ] Testes de integração contra mock local com respostas gravadas
+  - [x] Testes de integração contra mock local com respostas gravadas
         (fixtures); teste real de homologação manual e documentado.
-  - [ ] Rejeições mapeadas com código e mensagem oficiais preservados.
+  - [x] Rejeições mapeadas com código e mensagem oficiais preservados.
+  - Implementado: `NfseSefinClient` (mTLS com o A1 do servidor, trust
+    manager padrão da JVM, `POST {base}/nfse` com `dpsXmlGZipB64`) e
+    `POST /api/v1/nfse/emissoes` com o mesmo payload canônico +
+    `Idempotency-Key`, restrito a `PRODUCAO_RESTRITA` e desligado por
+    padrão (`nfse.transmissao.enabled`). Resultado estruturado
+    AUTORIZADA/REJEITADA/EM_PROCESSAMENTO/FALHA_COMUNICACAO, sem fabricar
+    autorização; idempotência mínima em memória (persistência NFSE-11).
+    Teste real manual documentado no README (certificado só por
+    ambiente/cofre); confirmar no primeiro envio o algoritmo de
+    assinatura aceito (SHA1 × SHA256) e o comportamento do `piscofins`
+    (P7), registrando o resultado em `docs/fiscal/nfse-fontes.md`.
+    Próximo passo: NFSE-09 (consulta).
 
 ### NFSE-09 — Consulta de NFS-e e de eventos
 
