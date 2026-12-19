@@ -1,5 +1,6 @@
 package com.example.nfse.config;
 
+import com.example.nfse.application.NfseConsultaService;
 import com.example.nfse.application.NfseEmissaoService;
 import com.example.nfse.application.NfseXmlService;
 import com.example.nfse.layout.NfseLayoutPort;
@@ -66,6 +67,12 @@ public class NfseConfiguration {
                                           Optional<NfseSefinClient> cliente,
                                           NfseXmlService.Properties properties) {
         return new NfseEmissaoService(xmlService, cliente, properties.ambiente());
+    }
+
+    @Bean
+    NfseConsultaService nfseConsultaService(Optional<NfseSefinClient> cliente,
+                                            NfseXmlService.Properties properties) {
+        return new NfseConsultaService(cliente, properties);
     }
 
     @Bean

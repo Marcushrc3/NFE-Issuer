@@ -17,14 +17,17 @@ import org.junit.jupiter.api.Test;
 /** Mock local da Sefin Nacional com respostas gravadas (NFSE-08), sem rede. */
 class NfseSefinClientTest {
 
+    private static final String CHAVE = "33045570000000000100000000000000000000000000000001";
     private final AtomicReference<String> corpoRecebido = new AtomicReference<>();
     private final AtomicReference<URI> uriRecebida = new AtomicReference<>();
+    private final AtomicReference<String> metodoRecebido = new AtomicReference<>();
 
     private NfseSefinClient cliente(int httpStatus, String resposta) {
         return new NfseSefinClient(URI.create("https://sefin.producaorestrita.nfse.gov.br/SefinNacional"),
-                (uri, corpo) -> {
-                    uriRecebida.set(uri);
-                    corpoRecebido.set(corpo);
+                requisicao -> {
+                    metodoRecebido.set(requisicao.metodo());
+                    uriRecebida.set(requisicao.uri());
+                    corpoRecebido.set(requisicao.corpoJson());
                     return new NfseSefinClient.RespostaHttp(httpStatus, resposta);
                 });
     }
@@ -73,6 +76,59 @@ class NfseSefinClientTest {
     void erro500EhFalhaDeComunicacaoComEstadoIncerto() {
         var resultado = cliente(500, "{}").transmitir("<DPS/>");
         assertEquals(NfseSefinClient.Status.FALHA_COMUNICACAO, resultado.status());
+    }
+
+    @Test
+    void consultaNfse200DecodificaXmlComGet() throws Exception {
+        var resultado = cliente(200,
+                "{\"chaveAcesso\":\"" + CHAVE + "\",\"idDps\":\"DPS123\","
+                        + "\"nfseXmlGZipB64\":\"" + gzipBase64("<NFSe><infNFSe/></NFSe>") + "\"}")
+                .consultarNfse(CHAVE);
+        assertEquals(NfseSefinClient.StatusConsulta.ENCONTRADA, resultado.status());
+        assertTrue(resultado.nfseXml().contains("<NFSe>"));
+        assertEquals("GET", metodoRecebido.get());
+        assertEquals("https://sefin.producaorestrita.nfse.gov.br/SefinNacional/nfse/" + CHAVE,
+                uriRecebida.get().toString());
+    }
+
+    @Test
+    void consulta404EhNaoEncontradaNaoFalhaDeComunicacao() {
+        var resultado = cliente(404, "{\"erros\":[{\"codigo\":\"E0000\","
+                + "\"descricao\":\"NFS-e não localizada\"}]}").consultarNfse(CHAVE);
+        assertEquals(NfseSefinClient.StatusConsulta.NAO_ENCONTRADA, resultado.status());
+        assertEquals("E0000", resultado.erros().get(0).codigo());
+    }
+
+    @Test
+    void consulta403EhSemPermissaoE500EhFalhaDeComunicacao() {
+        assertEquals(NfseSefinClient.StatusConsulta.SEM_PERMISSAO,
+                cliente(403, "{}").consultarNfse(CHAVE).status());
+        assertEquals(NfseSefinClient.StatusConsulta.FALHA_COMUNICACAO,
+                cliente(500, "{}").consultarNfse(CHAVE).status());
+    }
+
+    @Test
+    void consultaEventoEspecificoDecodificaArquivoXmlDuploBase64() throws Exception {
+        String duplo = Base64.getEncoder().encodeToString(
+                gzipBase64("<evento><infEvento/></evento>").getBytes(StandardCharsets.UTF_8));
+        var resultado = cliente(200,
+                "{\"eventos\":[{\"chaveAcesso\":\"" + CHAVE + "\",\"tipoEvento\":\"101101\","
+                        + "\"numeroPedidoRegistroEvento\":\"1\","
+                        + "\"dataHoraRecebimento\":\"2026-12-19T20:00:00-03:00\","
+                        + "\"arquivoXml\":\"" + duplo + "\"}]}")
+                .consultarEvento(CHAVE, "101101", 1);
+        assertEquals(NfseSefinClient.StatusConsulta.ENCONTRADA, resultado.status());
+        assertEquals(1, resultado.eventos().size());
+        assertTrue(resultado.eventos().get(0).eventoXml().contains("<evento>"));
+        assertEquals("https://sefin.producaorestrita.nfse.gov.br/SefinNacional/nfse/" + CHAVE
+                + "/eventos/101101/1", uriRecebida.get().toString());
+    }
+
+    @Test
+    void consultaEvento404EhNaoEncontrada() {
+        var resultado = cliente(404, "{}").consultarEvento(CHAVE, "101101", 1);
+        assertEquals(NfseSefinClient.StatusConsulta.NAO_ENCONTRADA, resultado.status());
+        assertTrue(resultado.eventos().isEmpty());
     }
 
     private static String gzipBase64(String xml) throws Exception {

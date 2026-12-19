@@ -241,7 +241,8 @@ no payload, e uma troca/rollback de leiaute não exige mudança no cliente.
 |---|---|
 | `POST /api/v1/nfse/xml` | Etapa inicial `XML_ONLY` (NFSE-04): gera e valida o XML da DPS, **sem assinar nem transmitir**. |
 | `POST /api/v1/nfse/emissoes` | Etapa posterior, com o **mesmo payload**: assina e transmite. |
-| `GET /api/v1/nfse/{chaveAcesso}` | Consulta da NFS-e. |
+| `GET /api/v1/nfse/{chaveAcesso}` | Consulta da NFS-e (NFSE-09). |
+| `GET /api/v1/nfse/{chaveAcesso}/eventos/{tipoEvento}/{numSeqEvento}` | Consulta de evento específico (NFSE-09). |
 | `POST /api/v1/nfse/{chaveAcesso}/cancelamentos` | Cancelamento, informando código e motivo. |
 
 #### Payload do POST
