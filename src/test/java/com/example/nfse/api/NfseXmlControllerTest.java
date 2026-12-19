@@ -1,6 +1,7 @@
 package com.example.nfse.api;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -133,6 +134,19 @@ class NfseXmlControllerTest {
         mockMvc.perform(post("/api/v1/nfse/emissoes")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(PAYLOAD))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void consultaSemTransmissaoHabilitadaEh503Explicito() throws Exception {
+        mockMvc.perform(get("/api/v1/nfse/33045570000000000100000000000000000000000000000001"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value(containsString("Consulta desligada")));
+    }
+
+    @Test
+    void consultaRejeitaParametroDesconhecido() throws Exception {
+        mockMvc.perform(get("/api/v1/nfse/33045570000000000100000000000000000000000000000001?ambiente=PRODUCAO"))
                 .andExpect(status().isBadRequest());
     }
 

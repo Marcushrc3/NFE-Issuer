@@ -182,6 +182,26 @@ Itens extraídos do cronograma oficial das releases da NT 009:
   comportamento do validador para `tribFed/piscofins` (P7). Registrar o
   resultado aqui após o teste; até lá, nenhum dos dois é presumido.
 
+### Consulta em Produção Restrita (NFSE-09, consulta em 2026-12-19)
+
+- Manual dos Contribuintes — Guia de utilização das APIs do Emissor
+  Público Nacional, v1.2 (out/2025), §1.3.2/§1.5.2: consulta da NFS-e em
+  `GET /nfse/{chaveAcesso}` e consulta de eventos em
+  `GET /nfse/{chaveAcesso}/eventos`, por tipo em
+  `GET /nfse/{chaveAcesso}/eventos/{tipoEvento}` e específico em
+  `GET /nfse/{chaveAcesso}/eventos/{tipoEvento}/{numSeqEvento}`.
+  Chave de acesso com 50 posições; mensagens JSON e documento fiscal em
+  XML gzip+base64, sobre mTLS com o A1 do ator da nota.
+- Divergência registrada, sem presumir: integração observada na
+  Produção Restrita real (28/09/2026) relata `405` em `GET .../eventos`
+  e `404` em `GET .../eventos/{tipo}`, com sucesso só no caminho
+  específico `.../eventos/{tipo}/{seq}` e resposta
+  `eventos[].arquivoXml` em duplo base64 do gzip. Por isso a NFSE-09
+  expõe só o evento específico e aceita `arquivoXml`/`eventoXmlGZipB64`;
+  a coleção de eventos fica pendente de confirmação no primeiro teste
+  real manual do operador. `404` é tratado como não encontrado,
+  distinto de falha de comunicação.
+
 ---
 
 ## 6. Artefatos oficiais da versão adotada (1.02)

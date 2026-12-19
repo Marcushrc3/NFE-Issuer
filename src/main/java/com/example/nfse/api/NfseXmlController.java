@@ -1,6 +1,7 @@
 package com.example.nfse.api;
 
 import com.example.nfe.api.dto.ErrorResponse;
+import com.example.nfse.application.NfseConsultaService;
 import com.example.nfse.application.NfseEmissaoService;
 import com.example.nfse.application.NfseXmlService;
 import com.example.nfse.transmission.NfseSefinClient;
@@ -28,6 +29,8 @@ import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
@@ -47,10 +50,13 @@ public class NfseXmlController {
 
     private final NfseXmlService service;
     private final NfseEmissaoService emissaoService;
+    private final NfseConsultaService consultaService;
 
-    public NfseXmlController(NfseXmlService service, NfseEmissaoService emissaoService) {
+    public NfseXmlController(NfseXmlService service, NfseEmissaoService emissaoService,
+                             NfseConsultaService consultaService) {
         this.service = service;
         this.emissaoService = emissaoService;
+        this.consultaService = consultaService;
     }
 
     @Operation(summary = "Gerar o XML da DPS da NFS-e (XML_ONLY)",
@@ -116,6 +122,63 @@ public class NfseXmlController {
                 resultado.serie(), resultado.numero(), resultado.chaveAcesso(), resultado.idDps(),
                 resultado.nfseXml(), resultado.httpStatusSefin(), resultado.erros(),
                 resultado.alertas()));
+    }
+
+    @Operation(summary = "Consultar NFS-e em Produção Restrita (NFSE-09)",
+            description = "Consulta pela chave de acesso oficial de 50 posições. "
+                    + "Ambiente, versão e certificado são configuração do servidor; "
+                    + "parâmetro de consulta desconhecido é rejeitado.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "NFS-e encontrada, com XML"),
+            @ApiResponse(responseCode = "404", description = "NFS-e não encontrada"),
+            @ApiResponse(responseCode = "403", description = "Certificado sem permissão"),
+            @ApiResponse(responseCode = "502", description = "Falha de comunicação com a Sefin"),
+            @ApiResponse(responseCode = "503", description = "Consulta desligada por configuração")
+    })
+    @GetMapping("/{chaveAcesso}")
+    public ResponseEntity<ResponseConsulta> consultar(
+            @PathVariable String chaveAcesso, HttpServletRequest httpRequest) {
+        rejeitarParametros(httpRequest);
+        return respostaConsulta(consultaService.consultarNfse(chaveAcesso));
+    }
+
+    @Operation(summary = "Consultar evento específico da NFS-e (NFSE-09)",
+            description = "Consulta por chave, tipo de evento de 6 dígitos e sequencial. "
+                    + "A coleção sem tipo/sequencial não é exposta: a Produção Restrita "
+                    + "observada responde 405 nesse caminho.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Evento encontrado, com XML"),
+            @ApiResponse(responseCode = "404", description = "Evento não encontrado"),
+            @ApiResponse(responseCode = "403", description = "Certificado sem permissão"),
+            @ApiResponse(responseCode = "502", description = "Falha de comunicação com a Sefin"),
+            @ApiResponse(responseCode = "503", description = "Consulta desligada por configuração")
+    })
+    @GetMapping("/{chaveAcesso}/eventos/{tipoEvento}/{numSeqEvento}")
+    public ResponseEntity<ResponseConsulta> consultarEvento(
+            @PathVariable String chaveAcesso, @PathVariable String tipoEvento,
+            @PathVariable int numSeqEvento, HttpServletRequest httpRequest) {
+        rejeitarParametros(httpRequest);
+        return respostaConsulta(consultaService.consultarEvento(chaveAcesso, tipoEvento, numSeqEvento));
+    }
+
+    private ResponseEntity<ResponseConsulta> respostaConsulta(NfseConsultaService.Resultado resultado) {
+        HttpStatus http = switch (resultado.status()) {
+            case "ENCONTRADA" -> HttpStatus.OK;
+            case "NAO_ENCONTRADA" -> HttpStatus.NOT_FOUND;
+            case "SEM_PERMISSAO" -> HttpStatus.FORBIDDEN;
+            default -> HttpStatus.BAD_GATEWAY;
+        };
+        return ResponseEntity.status(http).body(new ResponseConsulta(resultado.status(),
+                resultado.layoutVersion(), resultado.ambiente(), resultado.chaveAcesso(),
+                resultado.idDps(), resultado.nfseXml(), resultado.eventos(),
+                resultado.httpStatusSefin(), resultado.erros(), resultado.alertas()));
+    }
+
+    private static void rejeitarParametros(HttpServletRequest httpRequest) {
+        if (!httpRequest.getParameterMap().isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Consulta não aceita parâmetro; ambiente e versão são configuração do servidor");
+        }
     }
 
     /** Transmissão/assinatura não configurada: 503 explícito, nunca 500 genérico. */
@@ -185,6 +248,13 @@ public class NfseXmlController {
 
     public record Response(String status, String referenciaExterna, String layoutVersion,
                            String ambiente, String serie, long numero, String xml) {
+    }
+
+    public record ResponseConsulta(String status, String layoutVersion, String ambiente,
+                                   String chaveAcesso, String idDps, String nfseXml,
+                                   List<NfseSefinClient.Evento> eventos, int httpStatusSefin,
+                                   List<NfseSefinClient.Mensagem> erros,
+                                   List<NfseSefinClient.Mensagem> alertas) {
     }
 
     public record ResponseEmissao(String status, String referenciaExterna, String layoutVersion,

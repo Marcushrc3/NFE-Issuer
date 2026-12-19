@@ -303,6 +303,25 @@ incerto, não reemitir às cegas). Sem `NFSE_TRANSMISSAO_ENABLED=true`, o
 endpoint devolve `503` explícito. Produção não é habilitada nesta etapa.
 Idempotência é mínima em memória; persistência é a NFSE-11.
 
+Consulta em Produção Restrita (NFSE-09): com a mesma configuração acima,
+`GET /api/v1/nfse/{chaveAcesso}` consulta a NFS-e e
+`GET /api/v1/nfse/{chaveAcesso}/eventos/{tipoEvento}/{numSeqEvento}`
+consulta um evento específico (ex.: cancelamento `101101`, sequencial `1`),
+via `GET {nfse.transmissao.base-url}/nfse/{chaveAcesso}` e
+`.../eventos/{tipoEvento}/{numSeqEvento}` na Sefin, mTLS com o mesmo A1.
+Resposta: `200` + `status=ENCONTRADA` com `nfseXml` ou `eventos[].eventoXml`
+decodificados; `404` + `NAO_ENCONTRADA` quando a Sefin não localiza;
+`403` + `SEM_PERMISSAO`; `502` + `FALHA_COMUNICACAO`. Sem transmissão
+habilitada, `503` explícito. Ambiente/versão/certificado são do servidor;
+parâmetro de consulta é rejeitado. A coleção de eventos sem
+tipo/sequencial não é exposta (Produção Restrita observada responde 405;
+ver `docs/fiscal/nfse-fontes.md` §5).
+
+```bash
+curl -s http://localhost:8080/api/v1/nfse/<chaveAcesso-50-posicoes>
+curl -s http://localhost:8080/api/v1/nfse/<chaveAcesso-50-posicoes>/eventos/101101/1
+```
+
 ## Testing
 
 ```bash

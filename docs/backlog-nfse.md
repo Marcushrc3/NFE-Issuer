@@ -301,8 +301,17 @@ tarefas de NFS-e que gerem ou validem XML:
   oficial, com o mesmo rigor de fonte/endpoint da NFSE-08.
 - **Dependências:** NFSE-08.
 - **Critérios de aceite:**
-  - [ ] Consulta opt-in, resultado estruturado e testado com fixtures.
-  - [ ] Não encontrado × erro de comunicação distinguidos explicitamente.
+  - [x] Consulta opt-in, resultado estruturado e testado com fixtures.
+  - [x] Não encontrado × erro de comunicação distinguidos explicitamente.
+  - Implementado: `GET /api/v1/nfse/{chaveAcesso}` e
+    `GET /api/v1/nfse/{chaveAcesso}/eventos/{tipoEvento}/{numSeqEvento}`
+    sobre `NfseSefinClient` (mTLS A1, mesma base/configuração da NFSE-08,
+    só Produção Restrita). Status `ENCONTRADA`/`NAO_ENCONTRADA`/
+    `SEM_PERMISSAO`/`FALHA_COMUNICACAO`, XML decodificado e erros oficiais
+    preservados. A coleção `GET .../eventos` do manual não é exposta:
+    Produção Restrita observada responde 405 sem tipo/sequencial
+    (fontes §5); confirmar no primeiro teste real. Próximo passo:
+    NFSE-10 (cancelamento).
 
 ### NFSE-10 — Cancelamento e eventos
 

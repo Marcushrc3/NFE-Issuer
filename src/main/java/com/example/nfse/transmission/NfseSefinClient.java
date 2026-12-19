@@ -26,17 +26,15 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 
 /**
- * Transmissão da DPS assinada para a Sefin Nacional (NFSE-08).
+ * Emissão e consulta na Sefin Nacional (NFSE-08/09).
  *
  * <p>Contrato registrado em {@code docs/fiscal/nfse-fontes.md}: a página
  * oficial "APIs - Prod. Restrita e Produção" publica a Sefin Nacional de
- * Produção Restrita; a emissão é {@code POST {base}/nfse}, JSON com
- * {@code dpsXmlGZipB64} (XML assinado em UTF-8, GZip, Base64), sobre mTLS
- * com o mesmo A1 da assinatura. Sucesso síncrono é 201 com
- * {@code chaveAcesso}, {@code idDps} e {@code nfseXmlGZipB64}; rejeição
- * preserva código/descrição oficiais de {@code erros}/{@code alertas}.
- * Nunca fabrica autorização: sem 201 + chave/XML, o status não é
- * {@link Status#AUTORIZADA}.
+ * Produção Restrita; emissão é {@code POST {base}/nfse}, consulta da NFS-e
+ * é {@code GET {base}/nfse/{chaveAcesso}} e consulta de evento específico
+ * é {@code GET {base}/nfse/{chaveAcesso}/eventos/{tipoEvento}/{numSeqEvento}},
+ * sobre mTLS com o mesmo A1 da assinatura. Nunca fabrica autorização nem
+ * documento: sem XML legível na resposta, o status não é sucesso.
  *
  * <p>TLS sempre com validação padrão da JVM (trust manager default), sem
  * bypass. URL base e timeout vêm de configuração; produção não é default
@@ -55,7 +53,10 @@ public class NfseSefinClient {
     /** Costura de transporte para testes com mock/fixtures, sem rede. */
     @FunctionalInterface
     public interface Transporte {
-        RespostaHttp enviar(URI uri, String corpoJson) throws IOException, InterruptedException;
+        RespostaHttp enviar(Requisicao requisicao) throws IOException, InterruptedException;
+    }
+
+    public record Requisicao(String metodo, URI uri, String corpoJson) {
     }
 
     public record RespostaHttp(int status, String corpo) {
@@ -83,13 +84,18 @@ public class NfseSefinClient {
                     .version(HttpClient.Version.HTTP_1_1)
                     .connectTimeout(timeout)
                     .build();
-            return new NfseSefinClient(baseUrl, (uri, corpo) -> {
-                HttpRequest request = HttpRequest.newBuilder(uri)
+            return new NfseSefinClient(baseUrl, requisicao -> {
+                HttpRequest.Builder builder = HttpRequest.newBuilder(requisicao.uri())
                         .timeout(timeout)
-                        .header("Content-Type", "application/json")
-                        .header("Accept", "application/json")
-                        .POST(HttpRequest.BodyPublishers.ofString(corpo, StandardCharsets.UTF_8))
-                        .build();
+                        .header("Accept", "application/json");
+                if ("POST".equals(requisicao.metodo())) {
+                    builder.header("Content-Type", "application/json")
+                            .POST(HttpRequest.BodyPublishers.ofString(
+                                    requisicao.corpoJson(), StandardCharsets.UTF_8));
+                } else {
+                    builder.GET();
+                }
+                HttpRequest request = builder.build();
                 HttpResponse<String> response = http.send(request,
                         HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
                 return new RespostaHttp(response.statusCode(),
@@ -108,8 +114,8 @@ public class NfseSefinClient {
     public Resultado transmitir(String xmlDpsAssinado) {
         String corpo = "{\"dpsXmlGZipB64\":\"" + gzipBase64(xmlDpsAssinado) + "\"}";
         try {
-            RespostaHttp response = transporte.enviar(
-                    URI.create(semBarraFinal(baseUrl) + "/nfse"), corpo);
+            RespostaHttp response = transporte.enviar(new Requisicao("POST",
+                    URI.create(semBarraFinal(baseUrl) + "/nfse"), corpo));
             return mapear(response.status(), response.corpo() == null ? "" : response.corpo());
         } catch (IOException e) {
             // Timeout/IO: estado incerto, nunca reemitir às cegas (NFSE-12).
@@ -123,6 +129,170 @@ public class NfseSefinClient {
             throw new TransmissaoException("Transmissão interrompida", e);
         }
     }
+
+    /** Consulta a NFS-e pela chave de acesso oficial de 50 posições. */
+    public Consulta consultarNfse(String chaveAcesso) {
+        validarChave(chaveAcesso);
+        try {
+            RespostaHttp response = transporte.enviar(new Requisicao("GET",
+                    URI.create(semBarraFinal(baseUrl) + "/nfse/" + chaveAcesso), null));
+            return mapearConsulta(chaveAcesso, response.status(),
+                    response.corpo() == null ? "" : response.corpo());
+        } catch (IOException e) {
+            return falhaConsulta(chaveAcesso, e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new TransmissaoException("Consulta interrompida", e);
+        }
+    }
+
+    /**
+     * Consulta um evento específico. O manual lista também a coleção
+     * {@code /eventos}, mas a Produção Restrita observada responde 405 sem
+     * tipo/sequencial; por isso só o caminho específico é exposto aqui.
+     */
+    public ConsultaEvento consultarEvento(String chaveAcesso, String tipoEvento, int numSeqEvento) {
+        validarChave(chaveAcesso);
+        if (tipoEvento == null || !tipoEvento.matches("\\d{6}")) {
+            throw new IllegalArgumentException("tipoEvento deve ter 6 dígitos");
+        }
+        if (numSeqEvento < 1) {
+            throw new IllegalArgumentException("numSeqEvento deve ser positivo");
+        }
+        try {
+            RespostaHttp response = transporte.enviar(new Requisicao("GET",
+                    URI.create(semBarraFinal(baseUrl) + "/nfse/" + chaveAcesso
+                            + "/eventos/" + tipoEvento + "/" + numSeqEvento), null));
+            return mapearConsultaEvento(chaveAcesso, response.status(),
+                    response.corpo() == null ? "" : response.corpo());
+        } catch (IOException e) {
+            return new ConsultaEvento(StatusConsulta.FALHA_COMUNICACAO, 0, chaveAcesso, List.of(),
+                    List.of(new Mensagem("COMUNICACAO",
+                            "Falha de comunicação com a Sefin Nacional: "
+                                    + e.getClass().getSimpleName(), null)), List.of());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new TransmissaoException("Consulta de evento interrompida", e);
+        }
+    }
+
+    static Consulta mapearConsulta(String chaveSolicitada, int httpStatus, String json) {
+        String chave = campo(json, "chaveAcesso");
+        String nfseXml = decodificar(campo(json, "nfseXmlGZipB64"));
+        List<Mensagem> erros = mensagens(json, "erros");
+        List<Mensagem> alertas = mensagens(json, "alertas");
+        StatusConsulta status;
+        if (httpStatus == 200 && nfseXml != null) {
+            status = StatusConsulta.ENCONTRADA;
+        } else if (httpStatus == 404) {
+            status = StatusConsulta.NAO_ENCONTRADA;
+            if (erros.isEmpty()) {
+                erros = List.of(new Mensagem("HTTP_404", "NFS-e não encontrada na Sefin Nacional", null));
+            }
+        } else if (httpStatus == 401 || httpStatus == 403) {
+            status = StatusConsulta.SEM_PERMISSAO;
+            if (erros.isEmpty()) {
+                erros = List.of(new Mensagem("HTTP_" + httpStatus,
+                        "Certificado sem permissão para consultar esta NFS-e", null));
+            }
+        } else {
+            status = StatusConsulta.FALHA_COMUNICACAO;
+            if (erros.isEmpty()) {
+                erros = List.of(new Mensagem("HTTP_" + httpStatus,
+                        "Resposta inesperada da Sefin Nacional na consulta", null));
+            }
+        }
+        return new Consulta(status, httpStatus, chave == null ? chaveSolicitada : chave,
+                campo(json, "idDps"), nfseXml, erros, alertas);
+    }
+
+    static ConsultaEvento mapearConsultaEvento(String chaveSolicitada, int httpStatus, String json) {
+        List<Evento> eventos = eventos(json);
+        List<Mensagem> erros = mensagens(json, "erros");
+        List<Mensagem> alertas = mensagens(json, "alertas");
+        StatusConsulta status;
+        if (httpStatus == 200 && !eventos.isEmpty()) {
+            status = StatusConsulta.ENCONTRADA;
+        } else if (httpStatus == 404 || (httpStatus == 200 && eventos.isEmpty())) {
+            status = StatusConsulta.NAO_ENCONTRADA;
+            if (erros.isEmpty()) {
+                erros = List.of(new Mensagem("HTTP_" + httpStatus,
+                        "Evento não encontrado na Sefin Nacional", null));
+            }
+        } else if (httpStatus == 401 || httpStatus == 403) {
+            status = StatusConsulta.SEM_PERMISSAO;
+            if (erros.isEmpty()) {
+                erros = List.of(new Mensagem("HTTP_" + httpStatus,
+                        "Certificado sem permissão para consultar este evento", null));
+            }
+        } else {
+            status = StatusConsulta.FALHA_COMUNICACAO;
+            if (erros.isEmpty()) {
+                erros = List.of(new Mensagem("HTTP_" + httpStatus,
+                        "Resposta inesperada da Sefin Nacional na consulta de evento", null));
+            }
+        }
+        return new ConsultaEvento(status, httpStatus, chaveSolicitada, eventos, erros, alertas);
+    }
+
+    private Consulta falhaConsulta(String chaveAcesso, IOException e) {
+        return new Consulta(StatusConsulta.FALHA_COMUNICACAO, 0, chaveAcesso, null, null,
+                List.of(new Mensagem("COMUNICACAO",
+                        "Falha de comunicação com a Sefin Nacional: "
+                                + e.getClass().getSimpleName(), null)), List.of());
+    }
+
+    private static void validarChave(String chaveAcesso) {
+        if (chaveAcesso == null || !chaveAcesso.matches("[A-Za-z0-9]{50}")) {
+            throw new IllegalArgumentException("chaveAcesso deve ter 50 posições alfanuméricas");
+        }
+    }
+
+    private static List<Evento> eventos(String json) {
+        List<Evento> resultado = new ArrayList<>();
+        Matcher array = Pattern.compile("\"eventos\"\\s*:\\s*\\[(.*?)]", Pattern.DOTALL).matcher(json);
+        if (array.find()) {
+            Matcher objetos = Pattern.compile("\\{(.*?)}", Pattern.DOTALL).matcher(array.group(1));
+            while (objetos.find()) {
+                String objeto = objetos.group(1);
+                String xml = decodificarEvento(primeiro(objeto, "arquivoXml", "eventoXmlGZipB64"));
+                if (xml != null) {
+                    resultado.add(new Evento(campo(objeto, "chaveAcesso"),
+                            campo(objeto, "tipoEvento"),
+                            campo(objeto, "numeroPedidoRegistroEvento"),
+                            campo(objeto, "dataHoraRecebimento"), xml));
+                }
+            }
+        }
+        if (resultado.isEmpty()) {
+            String xml = decodificarEvento(campo(json, "eventoXmlGZipB64"));
+            if (xml != null) {
+                resultado.add(new Evento(campo(json, "chaveAcesso"), campo(json, "tipoEvento"),
+                        campo(json, "numeroPedidoRegistroEvento"),
+                        campo(json, "dataHoraRecebimento"), xml));
+            }
+        }
+        return List.copyOf(resultado);
+    }
+
+    /** Aceita gzip+b64 e o duplo base64 observado em {@code arquivoXml}. */
+    private static String decodificarEvento(String valor) {
+        String xml = decodificar(valor);
+        if (xml != null) {
+            return xml;
+        }
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        try {
+            String interno = new String(Base64.getDecoder().decode(valor), StandardCharsets.UTF_8).trim();
+            xml = decodificar(interno);
+            return xml != null ? xml : (interno.startsWith("<") ? interno : null);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
 
     static Resultado mapear(int httpStatus, String json) {
         String chave = campo(json, "chaveAcesso");
@@ -237,6 +407,21 @@ public class NfseSefinClient {
 
     public record Resultado(Status status, int httpStatus, String chaveAcesso, String idDps,
                             String nfseXml, List<Mensagem> erros, List<Mensagem> alertas) {
+    }
+
+    public enum StatusConsulta { ENCONTRADA, NAO_ENCONTRADA, SEM_PERMISSAO, FALHA_COMUNICACAO }
+
+    public record Consulta(StatusConsulta status, int httpStatus, String chaveAcesso, String idDps,
+                           String nfseXml, List<Mensagem> erros, List<Mensagem> alertas) {
+    }
+
+    public record Evento(String chaveAcesso, String tipoEvento, String numeroPedidoRegistroEvento,
+                         String dataHoraRecebimento, String eventoXml) {
+    }
+
+    public record ConsultaEvento(StatusConsulta status, int httpStatus, String chaveAcesso,
+                                 List<Evento> eventos, List<Mensagem> erros,
+                                 List<Mensagem> alertas) {
     }
 
     public static class TransmissaoException extends IllegalStateException {
