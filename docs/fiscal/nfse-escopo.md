@@ -261,7 +261,7 @@ O POST recebe JSON canônico com os grupos `referenciaExterna`, `tomador`,
   },
   "servico": {
     "codigoTributacaoNacional": "010101",
-    "codigoTributacaoMunicipal": "010101",
+    "codigoTributacaoMunicipal": "101",
     "descricao": "Desenvolvimento de software",
     "codigoMunicipioPrestacao": "3304557",
     "dataPrestacao": "2026-12-17"
@@ -273,7 +273,13 @@ O POST recebe JSON canônico com os grupos `referenciaExterna`, `tomador`,
   },
   "tributacao": {
     "iss": { "retido": false, "aliquota": 5.00 },
-    "ibsCbs": { "cst": "000", "cClassTrib": "000001" }
+    "ibsCbs": {
+      "cst": "000",
+      "cClassTrib": "000001",
+      "codigoIndicadorOperacao": "010101",
+      "usoConsumoPessoal": false,
+      "detalhe": { "codigoCreditoPresumido": "01" }
+    }
   }
 }
 ```
@@ -292,6 +298,14 @@ Regras do payload:
   `prestadorId` referenciando cadastro interno — nunca certificado ou senha.
 - Número/série da DPS são gerados pelo servidor. O cliente envia
   `referenciaExterna` e, na emissão, o header `Idempotency-Key`.
+- Opcionais (NFSE-06): `destinatario` no mesmo formato do `tomador`
+  (ausente = destinatário igual ao tomador), `tributacao.pisCofins`
+  (`cst`, `valorPis`, `valorCofins`; presente só quando informado, P7) e
+  o detalhe de IBS/CBS (`detalhe.codigoCreditoPresumido`,
+  `detalhe.tributacaoRegular`, `detalhe.diferimento`). Nos CST 400, 410
+  e 820, detalhe e `codigoIndicadorOperacao` são rejeitados
+  (`ind_gIBSCBS=0`, NT 009 item 2.16); nos demais CST a presença do
+  detalhe é explícita, sem presumir a tabela de classificação.
 
 #### Versão do leiaute e ambiente são configuração, não payload
 

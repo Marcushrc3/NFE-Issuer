@@ -15,10 +15,14 @@ import org.xml.sax.InputSource;
  *
  * <p>Mapeia a DPS canônica para o XML na ordem do XSD oficial versionado
  * em {@code xsd/nfse/v1.02/} e valida antes de devolver. Escopo do MVP:
- * prestador emitente ({@code tpEmit=1}), NFS-e regular ({@code finNFSe=0})
- * e destinatário igual ao tomador ({@code indDest=0}). IBS/CBS entra só
- * com CST/cClassTrib explícitos (detalhe é da NFSE-06) e
- * {@code tribFed/piscofins} só quando informado (P7). Deduções vão para
+ * prestador emitente ({@code tpEmit=1}) e NFS-e regular
+ * ({@code finNFSe=0}). Destinatário na raiz da DPS, após o tomador
+ * (NT 009 item 2.11): ausente é {@code indDest=0}; informado é
+ * {@code indDest=1} com o grupo {@code dest}. IBS/CBS (NFSE-06):
+ * CST/cClassTrib em {@code IBSCBS/valores/trib}, fora do grupo detalhado
+ * {@code gIBSCBS}, que só entra quando informado explicitamente e nunca
+ * nos CST 400/410/820 (NT 009 item 2.16). {@code tribFed/piscofins} só
+ * quando informado (P7). Deduções vão para
  * {@code vAjusteBC/vAjusteBCISSQN} (grupo que, pela NT 009 item 2.3,
  * substituiu o antigo {@code vDedRed}).
  */
@@ -49,7 +53,7 @@ public class NfseLayoutV102Adapter implements NfseLayoutPort {
         tag(xml, "cLocEmi", dps.prestador().codigoMunicipio());
         prestador(xml, dps, p);
         tomador(xml, dps);
-        tag(xml, "indDest", "0");
+        destinatario(xml, dps);
         servico(xml, dps);
         valores(xml, dps, p);
         ibsCbs(xml, dps);
@@ -104,6 +108,21 @@ public class NfseLayoutV102Adapter implements NfseLayoutPort {
         xml.append("</toma>");
     }
 
+    private void destinatario(StringBuilder xml, Dps dps) {
+        var dest = dps.destinatario();
+        tag(xml, "indDest", dest == null ? "0" : "1");
+        if (dest == null) {
+            return;
+        }
+        xml.append("<dest>");
+        tag(xml, dest.tipoDocumento().name(), dest.documento());
+        tag(xml, "xNome", dest.nome());
+        if (dest.email() != null) {
+            tag(xml, "email", dest.email());
+        }
+        xml.append("</dest>");
+    }
+
     private void servico(StringBuilder xml, Dps dps) {
         var serv = dps.servico();
         xml.append("<serv><locPrest>");
@@ -156,9 +175,37 @@ public class NfseLayoutV102Adapter implements NfseLayoutPort {
         if (ibsCbs == null) {
             return;
         }
-        xml.append("<IBSCBS><valores><trib>");
+        xml.append("<IBSCBS>");
+        if (ibsCbs.usoConsumoPessoal() != null) {
+            tag(xml, "indFinal", ibsCbs.usoConsumoPessoal() ? "1" : "0");
+        }
+        if (ibsCbs.codigoIndicadorOperacao() != null) {
+            tag(xml, "cIndOp", ibsCbs.codigoIndicadorOperacao());
+        }
+        xml.append("<valores><trib>");
         tag(xml, "CST", ibsCbs.cst());
         tag(xml, "cClassTrib", ibsCbs.cClassTrib());
+        var detalhe = ibsCbs.detalhe();
+        if (detalhe != null) {
+            xml.append("<gIBSCBS>");
+            if (detalhe.codigoCreditoPresumido() != null) {
+                tag(xml, "cCredPres", detalhe.codigoCreditoPresumido());
+            }
+            if (detalhe.tributacaoRegular() != null) {
+                xml.append("<gTribRegular>");
+                tag(xml, "CSTReg", detalhe.tributacaoRegular().cst());
+                tag(xml, "cClassTribReg", detalhe.tributacaoRegular().cClassTrib());
+                xml.append("</gTribRegular>");
+            }
+            if (detalhe.diferimento() != null) {
+                xml.append("<gDif>");
+                tag(xml, "pDifUF", dinheiro(detalhe.diferimento().percentualUf()));
+                tag(xml, "pDifMun", dinheiro(detalhe.diferimento().percentualMunicipio()));
+                tag(xml, "pDifCBS", dinheiro(detalhe.diferimento().percentualCbs()));
+                xml.append("</gDif>");
+            }
+            xml.append("</gIBSCBS>");
+        }
         xml.append("</trib></valores></IBSCBS>");
     }
 

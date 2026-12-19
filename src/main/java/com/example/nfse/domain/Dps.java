@@ -10,15 +10,18 @@ import java.util.Objects;
  * modelo para o XML de cada versão. Valores fiscais são explícitos:
  * nenhum cálculo tributário é derivado aqui.
  *
- * <p>{@code tributacao.ibsCbs} e {@code tributacao.pisCofins} são
- * opcionais: o grupo {@code tribFed/piscofins} é opcional na canônica
- * por decisão registrada na pendência P7 (docs/fiscal/nfse-escopo.md §8),
- * e os campos de IBS/CBS são detalhados na NFSE-06.
+ * <p>{@code destinatario}, {@code tributacao.ibsCbs} e
+ * {@code tributacao.pisCofins} são opcionais: destinatário ausente
+ * significa destinatário igual ao tomador; o grupo
+ * {@code tribFed/piscofins} é opcional na canônica por decisão
+ * registrada na pendência P7 (docs/fiscal/nfse-escopo.md §8), sem
+ * presumir remoção nem zeramento em 2027.
  */
 public record Dps(
         String referenciaExterna,
         Prestador prestador,
         Tomador tomador,
+        Tomador destinatario,
         Servico servico,
         Valores valores,
         Tributacao tributacao) {
@@ -104,11 +107,69 @@ public record Dps(
             }
         }
 
-        /** CST/cClassTrib explícitos; regras de exigência são da NFSE-06. */
-        public record IbsCbs(String cst, String cClassTrib) {
+        /**
+         * IBS/CBS explícito (NFSE-06, NT 009 item 2.16): CST/cClassTrib
+         * ficam fora do grupo detalhado ({@code gIBSCBS} no leiaute), cuja
+         * presença segue o indicador oficial {@code ind_gIBSCBS} da tabela
+         * de classificação. Nos CST 400 (isenção), 410 (imunidade/não
+         * incidência) e 820 (tributação em documento específico) o
+         * indicador é 0: detalhe e código indicador da operação não são
+         * informados. Para os demais CST o indicador depende do
+         * cClassTrib, então a presença do detalhe é explícita do cliente
+         * e nenhuma obrigatoriedade é presumida aqui.
+         */
+        public record IbsCbs(String cst, String cClassTrib, String codigoIndicadorOperacao,
+                             Boolean usoConsumoPessoal, Detalhe detalhe) {
+
+            public IbsCbs(String cst, String cClassTrib) {
+                this(cst, cClassTrib, null, null, null);
+            }
+
             public IbsCbs {
                 cst = digitos(cst, "tributacao.ibsCbs.cst", 3);
                 cClassTrib = digitos(cClassTrib, "tributacao.ibsCbs.cClassTrib", 6);
+                codigoIndicadorOperacao = codigoIndicadorOperacao == null
+                        || codigoIndicadorOperacao.isBlank() ? null
+                        : digitos(codigoIndicadorOperacao,
+                                "tributacao.ibsCbs.codigoIndicadorOperacao", 6);
+                if ((cst.equals("400") || cst.equals("410") || cst.equals("820"))
+                        && (detalhe != null || codigoIndicadorOperacao != null)) {
+                    throw new IllegalArgumentException("tributacao.ibsCbs: CST " + cst
+                            + " não informa grupo detalhado nem codigoIndicadorOperacao"
+                            + " (ind_gIBSCBS=0, NT 009 item 2.16)");
+                }
+            }
+
+            /** Grupo detalhado opcional; presença explícita, sem cálculo derivado. */
+            public record Detalhe(String codigoCreditoPresumido,
+                                  TributacaoRegular tributacaoRegular,
+                                  Diferimento diferimento) {
+                public Detalhe {
+                    codigoCreditoPresumido = codigoCreditoPresumido == null
+                            || codigoCreditoPresumido.isBlank() ? null
+                            : digitos(codigoCreditoPresumido,
+                                    "tributacao.ibsCbs.detalhe.codigoCreditoPresumido", 2);
+                }
+
+                public record TributacaoRegular(String cst, String cClassTrib) {
+                    public TributacaoRegular {
+                        cst = digitos(cst, "tributacao.ibsCbs.detalhe.tributacaoRegular.cst", 3);
+                        cClassTrib = digitos(cClassTrib,
+                                "tributacao.ibsCbs.detalhe.tributacaoRegular.cClassTrib", 6);
+                    }
+                }
+
+                public record Diferimento(BigDecimal percentualUf, BigDecimal percentualMunicipio,
+                                          BigDecimal percentualCbs) {
+                    public Diferimento {
+                        percentualUf = percentual(percentualUf,
+                                "tributacao.ibsCbs.detalhe.diferimento.percentualUf");
+                        percentualMunicipio = percentual(percentualMunicipio,
+                                "tributacao.ibsCbs.detalhe.diferimento.percentualMunicipio");
+                        percentualCbs = percentual(percentualCbs,
+                                "tributacao.ibsCbs.detalhe.diferimento.percentualCbs");
+                    }
+                }
             }
         }
 
@@ -135,6 +196,14 @@ public record Dps(
             throw new IllegalArgumentException(campo + " deve ter " + tamanho + " dígitos");
         }
         return limpo;
+    }
+
+    private static BigDecimal percentual(BigDecimal valor, String campo) {
+        valor = dinheiro(valor, campo);
+        if (valor.compareTo(BigDecimal.valueOf(100)) > 0) {
+            throw new IllegalArgumentException(campo + " acima de 100");
+        }
+        return valor;
     }
 
     private static BigDecimal dinheiro(BigDecimal valor, String campo) {

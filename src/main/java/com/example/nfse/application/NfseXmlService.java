@@ -41,10 +41,11 @@ public class NfseXmlService {
         this.proximoNumero = new AtomicLong(properties.emissao().numeroInicial());
     }
 
-    public Resultado gerarXml(String referenciaExterna, Dps.Tomador tomador, Dps.Servico servico,
-                              Dps.Valores valores, Dps.Tributacao tributacao, String versaoOverride) {
+    public Resultado gerarXml(String referenciaExterna, Dps.Tomador tomador, Dps.Tomador destinatario,
+                              Dps.Servico servico, Dps.Valores valores, Dps.Tributacao tributacao,
+                              String versaoOverride) {
         NfseLayoutPort adaptador = adaptador(versaoOverride);
-        Dps dps = new Dps(referenciaExterna, prestador, tomador, servico, valores, tributacao);
+        Dps dps = new Dps(referenciaExterna, prestador, tomador, destinatario, servico, valores, tributacao);
         long numero = proximoNumero.getAndIncrement();
         String xml = adaptador.gerarXml(dps, parametros(OffsetDateTime.now(FUSO), numero));
         return new Resultado(referenciaExterna, adaptador.versao(), properties.ambiente().name(),

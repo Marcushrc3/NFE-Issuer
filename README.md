@@ -245,7 +245,10 @@ curl -s -X POST http://localhost:8080/api/v1/nfse/xml \
                 "codigoMunicipioPrestacao": "3304557", "dataPrestacao": "2026-12-17"},
     "valores": {"valorServico": 1500.00, "descontoIncondicionado": 0.00, "valorDeducoes": 0.00},
     "tributacao": {"iss": {"retido": false, "aliquota": 5.00},
-                   "ibsCbs": {"cst": "000", "cClassTrib": "000001"}}
+                   "ibsCbs": {"cst": "000", "cClassTrib": "000001",
+                              "codigoIndicadorOperacao": "010101",
+                              "usoConsumoPessoal": false,
+                              "detalhe": {"codigoCreditoPresumido": "01"}}}
   }'
 ```
 
@@ -253,6 +256,14 @@ A resposta traz `status=XML_GERADO`, `layoutVersion`, `ambiente`, série/número
 gerados pelo servidor e o `xml`. Campo desconhecido é rejeitado (400); o header
 `X-Nfse-Layout-Version` só funciona com
 `nfse.layout.allow-request-override=true`.
+
+Opcionais do payload (NFSE-06): `destinatario` (mesmo formato do `tomador`;
+ausente significa destinatário igual ao tomador), `tributacao.pisCofins`
+(`cst`, `valorPis`, `valorCofins` — grupo presente só quando informado, P7) e
+o detalhe de IBS/CBS acima (`detalhe.tributacaoRegular` e
+`detalhe.diferimento` também são aceitos). Nos CST 400, 410 e 820 o detalhe e
+o `codigoIndicadorOperacao` são rejeitados (`ind_gIBSCBS=0`, NT 009 item
+2.16). Códigos do exemplo são fictícios, só para teste local do XML.
 
 ## Testing
 

@@ -213,20 +213,31 @@ tarefas de NFS-e que gerem ou validem XML:
   1.02, reconfirmando cada regra na fonte oficial registrada na NFSE-01.
 - **Dependências:** NFSE-01, NFSE-05.
 - **Critérios de aceite:**
-  - [ ] `CST` e `cClassTrib` posicionados em `trib` (fora de `gIBSCBS`),
+  - [x] `CST` e `cClassTrib` posicionados em `trib` (fora de `gIBSCBS`),
         conforme o leiaute 1.02.
-  - [ ] CSTs 400, 410 e 820 tratados conforme o indicador oficial de
+  - [x] CSTs 400, 410 e 820 tratados conforme o indicador oficial de
         exigência do grupo `gIBSCBS` (sem assumir obrigatoriedade).
-  - [ ] Destinatário (`indDest`/`dest`) na raiz da DPS, após o tomador,
+  - [x] Destinatário (`indDest`/`dest`) na raiz da DPS, após o tomador,
         conforme o leiaute 1.02.
-  - [ ] Golden XMLs cobrindo: com IBS/CBS, CST 400/410/820 e destinatário.
+  - [x] Golden XMLs cobrindo: com IBS/CBS, CST 400/410/820 e destinatário.
   - [ ] Desligamento do PIS/Cofins (pendência P7 em
         `docs/fiscal/nfse-escopo.md` §8): a regra do validador para
         `tribFed/piscofins` em fato gerador de 2027 ainda não foi localizada
         em fonte oficial — não assumir remoção nem zeramento. Golden XMLs
         com e sem `piscofins` (grupo opcional na DPS canônica, NFSE-03) e
         teste em Produção Restrita registrando o comportamento do validador.
-  - [ ] Fonte, versão e vigência citadas no PR e em `docs/fiscal/`.
+  - [x] Fonte, versão e vigência citadas no PR e em `docs/fiscal/`.
+  - Implementado: detalhe IBS/CBS explícito na DPS canônica e no payload
+    (`codigoIndicadorOperacao`, `usoConsumoPessoal`, `detalhe` com crédito
+    presumido, tributação regular e diferimento), destinatário opcional e
+    `pisCofins` opcional exposto no payload. CST 400/410/820 rejeita
+    detalhe/`cIndOp` (`ind_gIBSCBS=0`); nos demais CST a presença do
+    detalhe é explícita do cliente, sem presumir a tabela de
+    classificação. Golden novo
+    `dps-v1.02-ibscbs-detalhe.xml` (com detalhe, destinatário e
+    `piscofins`); golden anterior segue sem `piscofins`. Pendente só o
+    teste do comportamento do validador em Produção Restrita (P7), que
+    depende da NFSE-08. Próximo passo: NFSE-07 (assinatura).
 
 ## Fase 2 — Assinatura e transmissão (homologação)
 

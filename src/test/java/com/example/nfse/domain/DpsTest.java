@@ -21,6 +21,7 @@ class DpsTest {
                 "pedido-123",
                 new Prestador("00.000.000/0001-00", "Prestador Exemplo LTDA", null, "3304557"),
                 new Tomador(TipoDocumento.CNPJ, "00000000000100", "Empresa Exemplo LTDA", "financeiro@exemplo.com.br"),
+                null,
                 new Servico("010101", "101", "Desenvolvimento de software", "3304557", LocalDate.of(2026, 12, 17)),
                 new Valores(new BigDecimal("1500.00"), null, null),
                 new Tributacao(
@@ -44,6 +45,18 @@ class DpsTest {
                 null,
                 new Tributacao.PisCofins("01", new BigDecimal("9.75"), new BigDecimal("45.00")));
         assertThat(tributacao.pisCofins().valorCofins()).isEqualByComparingTo("45.00");
+    }
+
+    @Test
+    void rejeitaDetalheECIndOpNosCst400410820() {
+        var detalhe = new Tributacao.IbsCbs.Detalhe("01", null, null);
+        for (String cst : new String[] {"400", "410", "820"}) {
+            assertThatThrownBy(() -> new Tributacao.IbsCbs(cst, cst + "001", null, null, detalhe))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("ind_gIBSCBS=0");
+            assertThatThrownBy(() -> new Tributacao.IbsCbs(cst, cst + "001", "010101", null, null))
+                    .isInstanceOf(IllegalArgumentException.class);
+        }
     }
 
     @Test
@@ -73,7 +86,7 @@ class DpsTest {
     @Test
     void rejeitaCamposObrigatoriosAusentes() {
         assertThatThrownBy(() -> new Dps(" ", dpsValida().prestador(), dpsValida().tomador(),
-                        dpsValida().servico(), dpsValida().valores(), dpsValida().tributacao()))
+                        null, dpsValida().servico(), dpsValida().valores(), dpsValida().tributacao()))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new Tributacao(null, null, null))
                 .isInstanceOf(NullPointerException.class);

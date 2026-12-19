@@ -72,8 +72,8 @@ public class NfseXmlController {
         }
         var resultado = service.gerarXml(
                 request.referenciaExterna(),
-                new Dps.Tomador(request.tomador().tipoDocumento(), request.tomador().documento(),
-                        request.tomador().nome(), request.tomador().email()),
+                pessoa(request.tomador()),
+                request.destinatario() == null ? null : pessoa(request.destinatario()),
                 new Dps.Servico(request.servico().codigoTributacaoNacional(),
                         request.servico().codigoTributacaoMunicipal(), request.servico().descricao(),
                         request.servico().codigoMunicipioPrestacao(), request.servico().dataPrestacao()),
@@ -82,13 +82,38 @@ public class NfseXmlController {
                 new Dps.Tributacao(
                         new Dps.Tributacao.Iss(request.tributacao().iss().retido(),
                                 request.tributacao().iss().aliquota()),
-                        request.tributacao().ibsCbs() == null ? null
-                                : new Dps.Tributacao.IbsCbs(request.tributacao().ibsCbs().cst(),
-                                        request.tributacao().ibsCbs().cClassTrib()),
-                        null),
+                        ibsCbs(request.tributacao().ibsCbs()),
+                        request.tributacao().pisCofins() == null ? null
+                                : new Dps.Tributacao.PisCofins(request.tributacao().pisCofins().cst(),
+                                        request.tributacao().pisCofins().valorPis(),
+                                        request.tributacao().pisCofins().valorCofins())),
                 versaoOverride);
         return new Response("XML_GERADO", resultado.referenciaExterna(), resultado.layoutVersion(),
                 resultado.ambiente(), resultado.serie(), resultado.numero(), resultado.xml());
+    }
+
+    private static Dps.Tomador pessoa(Request.Tomador pessoa) {
+        return new Dps.Tomador(pessoa.tipoDocumento(), pessoa.documento(), pessoa.nome(), pessoa.email());
+    }
+
+    private static Dps.Tributacao.IbsCbs ibsCbs(Request.Tributacao.IbsCbs ibsCbs) {
+        if (ibsCbs == null) {
+            return null;
+        }
+        var detalhe = ibsCbs.detalhe();
+        return new Dps.Tributacao.IbsCbs(ibsCbs.cst(), ibsCbs.cClassTrib(),
+                ibsCbs.codigoIndicadorOperacao(), ibsCbs.usoConsumoPessoal(),
+                detalhe == null ? null : new Dps.Tributacao.IbsCbs.Detalhe(
+                        detalhe.codigoCreditoPresumido(),
+                        detalhe.tributacaoRegular() == null ? null
+                                : new Dps.Tributacao.IbsCbs.Detalhe.TributacaoRegular(
+                                        detalhe.tributacaoRegular().cst(),
+                                        detalhe.tributacaoRegular().cClassTrib()),
+                        detalhe.diferimento() == null ? null
+                                : new Dps.Tributacao.IbsCbs.Detalhe.Diferimento(
+                                        detalhe.diferimento().percentualUf(),
+                                        detalhe.diferimento().percentualMunicipio(),
+                                        detalhe.diferimento().percentualCbs())));
     }
 
     public record Response(String status, String referenciaExterna, String layoutVersion,
@@ -99,6 +124,7 @@ public class NfseXmlController {
     public record Request(
             @NotBlank String referenciaExterna,
             @NotNull @Valid Tomador tomador,
+            @Valid Tomador destinatario,
             @NotNull @Valid Servico servico,
             @NotNull @Valid Valores valores,
             @NotNull @Valid Tributacao tributacao) {
@@ -128,7 +154,8 @@ public class NfseXmlController {
         }
 
         @JsonIgnoreProperties(ignoreUnknown = false)
-        public record Tributacao(@NotNull @Valid Iss iss, @Valid IbsCbs ibsCbs) {
+        public record Tributacao(@NotNull @Valid Iss iss, @Valid IbsCbs ibsCbs,
+                                 @Valid PisCofins pisCofins) {
 
             @JsonIgnoreProperties(ignoreUnknown = false)
             public record Iss(
@@ -136,10 +163,41 @@ public class NfseXmlController {
                     @NotNull @DecimalMin("0") @DecimalMax("100") BigDecimal aliquota) {
             }
 
+            /** Grupo opcional (P7): presente só quando informado. */
+            @JsonIgnoreProperties(ignoreUnknown = false)
+            public record PisCofins(
+                    @NotBlank @Pattern(regexp = "\\d{2}") String cst,
+                    @NotNull @PositiveOrZero BigDecimal valorPis,
+                    @NotNull @PositiveOrZero BigDecimal valorCofins) {
+            }
+
             @JsonIgnoreProperties(ignoreUnknown = false)
             public record IbsCbs(
                     @NotBlank @Pattern(regexp = "\\d{3}") String cst,
-                    @NotBlank @Pattern(regexp = "\\d{6}") String cClassTrib) {
+                    @NotBlank @Pattern(regexp = "\\d{6}") String cClassTrib,
+                    @Pattern(regexp = "\\d{6}") String codigoIndicadorOperacao,
+                    Boolean usoConsumoPessoal,
+                    @Valid Detalhe detalhe) {
+
+                @JsonIgnoreProperties(ignoreUnknown = false)
+                public record Detalhe(
+                        @Pattern(regexp = "\\d{2}") String codigoCreditoPresumido,
+                        @Valid TributacaoRegular tributacaoRegular,
+                        @Valid Diferimento diferimento) {
+
+                    @JsonIgnoreProperties(ignoreUnknown = false)
+                    public record TributacaoRegular(
+                            @NotBlank @Pattern(regexp = "\\d{3}") String cst,
+                            @NotBlank @Pattern(regexp = "\\d{6}") String cClassTrib) {
+                    }
+
+                    @JsonIgnoreProperties(ignoreUnknown = false)
+                    public record Diferimento(
+                            @NotNull @DecimalMin("0") @DecimalMax("100") BigDecimal percentualUf,
+                            @NotNull @DecimalMin("0") @DecimalMax("100") BigDecimal percentualMunicipio,
+                            @NotNull @DecimalMin("0") @DecimalMax("100") BigDecimal percentualCbs) {
+                    }
+                }
             }
         }
     }
