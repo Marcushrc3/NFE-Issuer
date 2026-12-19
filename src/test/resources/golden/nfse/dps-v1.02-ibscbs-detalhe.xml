@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<DPS xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02">
+  <infDPS Id="DPS330455720000000000010000001000000000000001">
+    <tpAmb>2</tpAmb>
+    <dhEmi>2026-12-17T10:00:00-03:00</dhEmi>
+    <verAplic>NFE-Issuer 0.1</verAplic>
+    <serie>1</serie>
+    <nDPS>1</nDPS>
+    <dCompet>2026-12-17</dCompet>
+    <tpEmit>1</tpEmit>
+    <finNFSe>0</finNFSe>
+    <cLocEmi>3304557</cLocEmi>
+    <prest>
+      <CNPJ>00000000000100</CNPJ>
+      <xNome>Prestador Exemplo LTDA</xNome>
+      <regTrib>
+        <opSimpNac>1</opSimpNac>
+        <regEspTrib>0</regEspTrib>
+      </regTrib>
+    </prest>
+    <toma>
+      <CNPJ>00000000000200</CNPJ>
+      <xNome>Empresa Exemplo LTDA</xNome>
+      <email>financeiro@exemplo.com.br</email>
+    </toma>
+    <indDest>1</indDest>
+    <dest>
+      <CNPJ>00000000000300</CNPJ>
+      <xNome>Destinatario Exemplo LTDA</xNome>
+      <email>destinatario@exemplo.com.br</email>
+    </dest>
+    <serv>
+      <locPrest>
+        <cLocPrestacao>3304557</cLocPrestacao>
+      </locPrest>
+      <cServ>
+        <cTribNac>010101</cTribNac>
+        <cTribMun>101</cTribMun>
+        <xDescServ>Desenvolvimento de software</xDescServ>
+      </cServ>
+    </serv>
+    <valores>
+      <vServPrest>
+        <vServ>1500.00</vServ>
+      </vServPrest>
+      <trib>
+        <tribMun>
+          <tribISSQN>1</tribISSQN>
+          <tpRetISSQN>1</tpRetISSQN>
+          <pAliq>5.00</pAliq>
+        </tribMun>
+        <tribFed>
+          <piscofins>
+            <CST>01</CST>
+            <vPis>9.75</vPis>
+            <vCofins>45.00</vCofins>
+          </piscofins>
+        </tribFed>
+        <totTrib>
+          <indTotTrib>0</indTotTrib>
+        </totTrib>
+      </trib>
+    </valores>
+    <IBSCBS>
+      <indFinal>0</indFinal>
+      <cIndOp>010101</cIndOp>
+      <valores>
+        <trib>
+          <CST>000</CST>
+          <cClassTrib>000001</cClassTrib>
+          <gIBSCBS>
+            <cCredPres>01</cCredPres>
+            <gTribRegular>
+              <CSTReg>000</CSTReg>
+              <cClassTribReg>000001</cClassTribReg>
+            </gTribRegular>
+            <gDif>
+              <pDifUF>10.00</pDifUF>
+              <pDifMun>10.00</pDifMun>
+              <pDifCBS>10.00</pDifCBS>
+            </gDif>
+          </gIBSCBS>
+        </trib>
+      </valores>
+    </IBSCBS>
+  </infDPS>
+</DPS>

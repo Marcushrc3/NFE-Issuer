@@ -120,6 +120,28 @@ Itens extraídos do cronograma oficial das releases da NT 009:
   vigentes e inalterados: 01/10/2026 (serviços gerais sujeitos ao ISS da lista
   da LC 116/2003) e 03/08/2026 (NFS-e Via).
 
+### 4.1 Regras aplicadas na NFSE-06 (consulta em 2026-12-19)
+
+- **CST/cClassTrib fora do grupo detalhado** e **CST 400/410/820 sem
+  `gIBSCBS`/`cIndOp`**: NT SE/CGNFS-e nº 009, item 2.16 (reposicionamento
+  de CST e cClassTrib e adequação de regras), leiaute 1.02 com Anexo VI
+  `LeiautesRN_RTC_IBSCBS-v1.04.02`; Releases 1–3 em produção desde
+  **08/12/2026** (cronograma oficial das releases da NT 009, Portal
+  NFS-e). A presença do grupo detalhado segue o indicador
+  `ind_gIBSCBS` da tabela oficial de CST/cClassTrib: indicador 0 não
+  informa o grupo; nos demais CST o indicador depende do `cClassTrib`,
+  por isso a API recebe o detalhe explicitamente e não presume
+  obrigatoriedade.
+- **Destinatário na raiz da DPS** (`indDest`/`dest`, após o tomador):
+  NT 009 item 2.11 (reorganização das informações do destinatário),
+  mesma vigência; domínios de `indDest` no XSD oficial v1.02
+  (`TSRTCIndDest`: 0 = destinatário é o tomador, 1 = outro destinatário).
+- **P7 (`tribFed/piscofins`)**: segue sem regra oficial localizada para
+  fato gerador de 2027; o grupo permanece opcional e presente só quando
+  informado. O comportamento do validador será registrado no teste em
+  Produção Restrita (depende da NFSE-08), sem assumir remoção nem
+  zeramento.
+
 ---
 
 ## 5. Ambientes oficiais

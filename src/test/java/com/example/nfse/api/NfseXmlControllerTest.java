@@ -60,6 +60,38 @@ class NfseXmlControllerTest {
     }
 
     @Test
+    void geraXmlComDetalheIbsCbsDestinatarioEPisCofins() throws Exception {
+        String payload = PAYLOAD
+                .replace("\"servico\"", "\"destinatario\": {\"tipoDocumento\": \"CNPJ\","
+                        + " \"documento\": \"00000000000300\", \"nome\": \"Destinatario Exemplo LTDA\"},"
+                        + " \"servico\"")
+                .replace("\"ibsCbs\": { \"cst\": \"000\", \"cClassTrib\": \"000001\" }",
+                        "\"ibsCbs\": { \"cst\": \"000\", \"cClassTrib\": \"000001\","
+                        + " \"codigoIndicadorOperacao\": \"010101\", \"usoConsumoPessoal\": false,"
+                        + " \"detalhe\": { \"codigoCreditoPresumido\": \"01\" } },"
+                        + " \"pisCofins\": { \"cst\": \"01\", \"valorPis\": 9.75, \"valorCofins\": 45.00 }");
+        mockMvc.perform(post("/api/v1/nfse/xml")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.xml").value(containsString("<indDest>1</indDest>")))
+                .andExpect(jsonPath("$.xml").value(containsString("<gIBSCBS>")))
+                .andExpect(jsonPath("$.xml").value(containsString("<piscofins>")));
+    }
+
+    @Test
+    void rejeitaDetalheIbsCbsNoCst400() throws Exception {
+        String payload = PAYLOAD.replace(
+                "\"ibsCbs\": { \"cst\": \"000\", \"cClassTrib\": \"000001\" }",
+                "\"ibsCbs\": { \"cst\": \"400\", \"cClassTrib\": \"400001\","
+                        + " \"detalhe\": { \"codigoCreditoPresumido\": \"01\" } }");
+        mockMvc.perform(post("/api/v1/nfse/xml")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejeitaCampoDesconhecido() throws Exception {
         mockMvc.perform(post("/api/v1/nfse/xml")
                         .contentType(MediaType.APPLICATION_JSON)
