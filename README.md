@@ -271,7 +271,37 @@ A assinatura XMLDSig da DPS existe no serviço
 só via ambiente/cofre (`NFSE_CERTIFICADO_PATH`/`NFSE_CERTIFICADO_SENHA`),
 algoritmo padrão do manual RSA-SHA1 (`NFSE_ASSINATURA_ALGORITMO=SHA256` é
 opção explícita a confirmar em Produção Restrita). Sem certificado
-configurado, assinar devolve erro controlado. Transmissão é a NFSE-08.
+configurado, assinar devolve erro controlado.
+
+Emissão em Produção Restrita (NFSE-08): `POST /api/v1/nfse/emissoes` com o
+**mesmo payload** acima e header `Idempotency-Key` gera, assina e transmite
+para a Sefin Nacional (`POST {nfse.transmissao.base-url}/nfse`, JSON
+`dpsXmlGZipB64`, mTLS com o mesmo A1). É opt-in e desligada por padrão.
+Para testar com seu certificado, sem colocar segredo no repo/chat:
+
+```bash
+export NFSE_AMBIENTE=PRODUCAO_RESTRITA
+export NFSE_PRESTADOR_CNPJ=<cnpj-do-prestador-do-certificado>
+export NFSE_PRESTADOR_NOME="<nome do prestador>"
+export NFSE_PRESTADOR_CODIGO_MUNICIPIO=<ibge-7-digitos>
+export NFSE_CERTIFICADO_PATH=/caminho/seguro/certificado.p12
+read -s NFSE_CERTIFICADO_SENHA && export NFSE_CERTIFICADO_SENHA
+export NFSE_TRANSMISSAO_ENABLED=true
+# opcional, se a Sefin rejeitar o algoritmo padrão:
+# export NFSE_ASSINATURA_ALGORITMO=SHA256
+mvn spring-boot:run
+curl -s -X POST http://localhost:8080/api/v1/nfse/emissoes \
+  -H 'Content-Type: application/json' \
+  -H 'Idempotency-Key: teste-producao-restrita-1' \
+  -d @payload.json
+```
+
+Resposta: `201` + `status=AUTORIZADA` com `chaveAcesso`/`idDps`/`nfseXml`
+quando a Sefin autoriza; `422` + `REJEITADA` com `erros` oficiais
+preservados; `202` em processamento; `502` em falha de comunicação (estado
+incerto, não reemitir às cegas). Sem `NFSE_TRANSMISSAO_ENABLED=true`, o
+endpoint devolve `503` explícito. Produção não é habilitada nesta etapa.
+Idempotência é mínima em memória; persistência é a NFSE-11.
 
 ## Testing
 

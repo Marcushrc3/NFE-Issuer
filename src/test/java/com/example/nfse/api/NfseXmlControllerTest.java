@@ -119,6 +119,24 @@ class NfseXmlControllerTest {
     }
 
     @Test
+    void emissaoSemTransmissaoHabilitadaEh503Explicito() throws Exception {
+        mockMvc.perform(post("/api/v1/nfse/emissoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("Idempotency-Key", "teste-1")
+                        .content(PAYLOAD))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value(containsString("Transmissão desligada")));
+    }
+
+    @Test
+    void emissaoSemIdempotencyKeyEhRejeitada() throws Exception {
+        mockMvc.perform(post("/api/v1/nfse/emissoes")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(PAYLOAD))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejeitaPayloadInvalido() throws Exception {
         mockMvc.perform(post("/api/v1/nfse/xml")
                         .contentType(MediaType.APPLICATION_JSON)

@@ -158,9 +158,29 @@ Itens extraídos do cronograma oficial das releases da NT 009:
 | Sefin Nacional (emissão) | https://sefin.nfse.gov.br/SefinNacional/docs/index | https://sefin.nfse.gov.br/v2/docs/index |
 | ADN (Ambiente de Dados Nacional) | https://adn.nfse.gov.br/docs/index.html | https://adn.nfse.gov.br/v2/docs/index.html |
 
-> Esses são os endpoints de **Produção** publicados na página oficial. O
-> endpoint de **Produção Restrita** da Sefin Nacional v1.02 deve ser confirmado
-> na página de documentação de homologação (ver "a verificar").
+> Esses são os endpoints de **Produção** publicados na página oficial.
+
+### Transmissão em Produção Restrita (NFSE-08, consulta em 2026-12-19)
+
+- Página oficial "APIs - Prod. Restrita e Produção"
+  (https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/apis-prod-restrita-e-producao)
+  publica a Sefin Nacional de Produção Restrita em
+  `https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional/docs/index`
+  (documentação/Swagger). A base de emissão configurada é
+  `https://sefin.producaorestrita.nfse.gov.br/SefinNacional`, com emissão
+  síncrona em `POST /nfse`.
+- Envelope da API do Emissor Público Nacional: JSON
+  `{"dpsXmlGZipB64": "<DPS assinada UTF-8, GZip, Base64>"}` sobre mTLS com
+  certificado A1 ICP-Brasil do prestador (mesmo certificado da assinatura,
+  sem token/API key). Sucesso 201 com `tipoAmbiente`, `idDps`,
+  `chaveAcesso`, `nfseXmlGZipB64` e `alertas`; rejeição preserva
+  `erros[].codigo/descricao/complemento` oficiais.
+- A Produção Restrita valida o leiaute 1.02 (NT 009) desde 08/12/2026 e
+  `tpAmb` deve corresponder ao ambiente (2 = homologação).
+- Pendente do primeiro teste real manual (certificado do operador, fora
+  do repo): algoritmo de assinatura aceito (SHA1 × SHA256) e
+  comportamento do validador para `tribFed/piscofins` (P7). Registrar o
+  resultado aqui após o teste; até lá, nenhum dos dois é presumido.
 
 ---
 
@@ -219,7 +239,7 @@ src/main/resources/xsd/nfse/v1.02/
 | # | Pendência | Por quê | Responsável sugerido |
 |---|---|---|---|
 | 1 | **Data de desligamento/descontinuação do leiaute 1.01** (NT004+NT007) em Produção | Na data da consulta, 1.01 e 1.02 operam em paralelo; a fonte oficial não publica data final do 1.01. | Marcus / verificação no Portal NFS-e |
-| 2 | **Endpoint de Produção Restrita (homologação) da Sefin Nacional v1.02** | A página "Documentação Atual" lista endpoints de Produção; o endpoint de homologação precisa ser confirmado na página de Produção Restrita antes da NFSE-08. | Marcus / verificação no Portal NFS-e |
+| 2 | **Algoritmo de assinatura e `piscofins` (P7) no validador** | Endpoint de Produção Restrita confirmado na NFSE-08 (§5); falta o primeiro envio real manual para fechar SHA1 × SHA256 e o comportamento do grupo `piscofins`. | Marcus / teste em Produção Restrita |
 | 3 | **Quando cada emissor passa a ser obrigado ao leiaute 1.02** | Depende do cronograma do Ato Conjunto RFB/CGIBS nº 7/2026 e de comunicado do CGNFS-e; não há afirmação genérica de obrigatoriedade do 1.02 para todos. | Marcus / RFB-CGIBS |
 | 4 | **Anexo VIII** (correlação NBS × `cClassTrib` × `cIndOp`) | O CGNFS-e marca o Anexo VIII como trabalho "em desenvolvimento", sem regras de negócio baseadas nele. | Marcus / CGNFS-e |
 | 5 | **Regras de rejeição e códigos oficiais** (mensagens/erros de validação) | Só serão mapeadas quando forem necessárias (NFSE-12), sempre com a fonte do código/mensagem. | Tarefa futura com fonte |

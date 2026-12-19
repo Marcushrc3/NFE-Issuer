@@ -133,7 +133,8 @@ class NfseDpsSignerTest {
                 new NfseXmlService.Properties.Prestador(
                         "00000000000100", "Prestador Exemplo LTDA", null, "3304557"),
                 new NfseXmlService.Properties.Emissao("1", 1, "NFE-Issuer 0.1", 1, 0, 1),
-                new NfseXmlService.Properties.Assinatura("", "", Algoritmo.SHA1));
+                new NfseXmlService.Properties.Assinatura("", "", Algoritmo.SHA1),
+                new NfseXmlService.Properties.Transmissao(false, "", 30));
     }
 
     private static Dps.Tomador tomador() {

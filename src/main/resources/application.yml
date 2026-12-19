@@ -53,3 +53,10 @@ nfse:
     certificado-senha: ${NFSE_CERTIFICADO_SENHA:}
     # SHA1 = padrão do manual NFS-e; SHA256 = opção explícita, confirmar em Produção Restrita (NFSE-08).
     algoritmo: ${NFSE_ASSINATURA_ALGORITMO:SHA1}
+  transmissao:
+    # NFSE-08: opt-in, padrão desligado. Base oficial da Sefin Nacional em
+    # Produção Restrita (página gov.br/nfse "APIs - Prod. Restrita e Produção",
+    # consulta 2026-12-19); emissão em POST {base-url}/nfse com mTLS do A1.
+    enabled: ${NFSE_TRANSMISSAO_ENABLED:false}
+    base-url: ${NFSE_TRANSMISSAO_BASE_URL:https://sefin.producaorestrita.nfse.gov.br/SefinNacional}
+    timeout-segundos: ${NFSE_TRANSMISSAO_TIMEOUT_SEGUNDOS:30}
