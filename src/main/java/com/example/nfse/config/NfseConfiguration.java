@@ -3,6 +3,9 @@ package com.example.nfse.config;
 import com.example.nfse.application.NfseXmlService;
 import com.example.nfse.layout.NfseLayoutPort;
 import com.example.nfse.layout.NfseLayoutV102Adapter;
+import com.example.nfse.signature.NfseDpsSigner;
+import java.nio.file.Path;
+import java.util.Optional;
 import java.util.List;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -19,7 +22,24 @@ public class NfseConfiguration {
     }
 
     @Bean
-    NfseXmlService nfseXmlService(NfseXmlService.Properties properties, List<NfseLayoutPort> adaptadores) {
-        return new NfseXmlService(properties, adaptadores);
+    Optional<NfseDpsSigner> nfseDpsSigner(NfseXmlService.Properties properties) {
+        var assinatura = properties.assinatura();
+        if (assinatura == null || assinatura.certificadoPath() == null
+                || assinatura.certificadoPath().isBlank()) {
+            // Sem certificado: XML_ONLY segue funcionando; assinar falha
+            // com erro controlado no service (NFSE-07).
+            return Optional.empty();
+        }
+        char[] senha = assinatura.certificadoSenha() == null
+                ? new char[0] : assinatura.certificadoSenha().toCharArray();
+        var algoritmo = assinatura.algoritmo() == null
+                ? NfseDpsSigner.Algoritmo.SHA1 : assinatura.algoritmo();
+        return Optional.of(NfseDpsSigner.carregar(Path.of(assinatura.certificadoPath()), senha, algoritmo));
+    }
+
+    @Bean
+    NfseXmlService nfseXmlService(NfseXmlService.Properties properties, List<NfseLayoutPort> adaptadores,
+                                  Optional<NfseDpsSigner> assinador) {
+        return new NfseXmlService(properties, adaptadores, assinador);
     }
 }
