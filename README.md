@@ -322,6 +322,31 @@ curl -s http://localhost:8080/api/v1/nfse/<chaveAcesso-50-posicoes>
 curl -s http://localhost:8080/api/v1/nfse/<chaveAcesso-50-posicoes>/eventos/101101/1
 ```
 
+Cancelamento em Produção Restrita (NFSE-10): com a mesma configuração,
+`POST /api/v1/nfse/{chaveAcesso}/cancelamentos` registra o evento
+`101101` assinado com o A1 do servidor, via
+`POST {nfse.transmissao.base-url}/nfse/{chaveAcesso}/eventos` (JSON
+`pedidoRegistroEventoXmlGZipB64`, mTLS). Corpo só com código e motivo;
+autor/ambiente/versão/certificado são do servidor e campo desconhecido
+é rejeitado:
+
+```bash
+curl -s -X POST http://localhost:8080/api/v1/nfse/<chaveAcesso-50-posicoes>/cancelamentos \
+  -H 'Content-Type: application/json' \
+  -d '{"codigoMotivo":"1","motivo":"Erro na emissao em teste de homologacao"}'
+```
+
+`codigoMotivo`: `1` erro na emissão, `2` serviço não prestado, `9`
+outros; `motivo` de 15 a 255 caracteres. Resposta: `201` +
+`status=REGISTRADO` com `eventoXml`; `422` + `REJEITADA` com `erros`
+oficiais; `502` + `FALHA_COMUNICACAO` (incerto: consultar o evento
+antes de repetir); sem transmissão habilitada, `503`. Prazo de
+cancelamento não é presumido: fora do prazo, a Sefin rejeita.
+
+Kit de teste pronto (JSONs de emissão/cancelamento + scripts
+bash/PowerShell que pedem confirmação antes de emitir/cancelar e
+salvam as evidências): `exemplos/nfse-producao-restrita/`.
+
 ## Testing
 
 ```bash

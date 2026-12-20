@@ -1,5 +1,6 @@
 package com.example.nfse.config;
 
+import com.example.nfse.application.NfseCancelamentoService;
 import com.example.nfse.application.NfseConsultaService;
 import com.example.nfse.application.NfseEmissaoService;
 import com.example.nfse.application.NfseXmlService;
@@ -73,6 +74,13 @@ public class NfseConfiguration {
     NfseConsultaService nfseConsultaService(Optional<NfseSefinClient> cliente,
                                             NfseXmlService.Properties properties) {
         return new NfseConsultaService(cliente, properties);
+    }
+
+    @Bean
+    NfseCancelamentoService nfseCancelamentoService(Optional<NfseSefinClient> cliente,
+                                                    Optional<NfseDpsSigner> assinador,
+                                                    NfseXmlService.Properties properties) {
+        return new NfseCancelamentoService(cliente, assinador, properties);
     }
 
     @Bean

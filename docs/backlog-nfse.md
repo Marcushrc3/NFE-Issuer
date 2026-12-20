@@ -319,9 +319,22 @@ tarefas de NFS-e que gerem ou validem XML:
   NFSE-02) seguindo o fluxo oficial vigente, com registro do resultado.
 - **Dependências:** NFSE-08, NFSE-09.
 - **Critérios de aceite:**
-  - [ ] Regras de prazo/motivo apenas com fonte oficial registrada.
-  - [ ] Evento assinado/validado como o leiaute exigir; fixtures de aceite e
+  - [x] Regras de prazo/motivo apenas com fonte oficial registrada.
+  - [x] Evento assinado/validado como o leiaute exigir; fixtures de aceite e
         de rejeição cobertas por teste.
+  - Implementado: `POST /api/v1/nfse/{chaveAcesso}/cancelamentos` só com
+    `codigoMotivo` (1/2/9) e `motivo` (15–255), campo desconhecido
+    rejeitado; pedido de evento 101101 no leiaute 1.02 gerado, validado
+    contra `pedRegEvento_v1.02.xsd`, assinado no `infPedReg` com o A1 do
+    servidor e registrado via `POST {base}/nfse/{chaveAcesso}/eventos`
+    (JSON `pedidoRegistroEventoXmlGZipB64`, mTLS, opt-in, só Produção
+    Restrita). Status `REGISTRADO`/`REJEITADA`/`FALHA_COMUNICACAO`, sem
+    fabricar aceite e com erros oficiais preservados. Prazo de
+    cancelamento não é presumido: rejeição fora do prazo vem da
+    Sefin/município (fontes §5). Kit de teste pronto em
+    `exemplos/nfse-producao-restrita/` (JSONs de emissão/cancelamento +
+    scripts bash/PowerShell com confirmação antes de emitir/cancelar).
+    Próximo passo: NFSE-11 (persistência/idempotência).
 
 ## Fase 3 — Operação confiável
 

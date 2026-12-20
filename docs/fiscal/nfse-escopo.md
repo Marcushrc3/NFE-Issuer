@@ -243,7 +243,21 @@ no payload, e uma troca/rollback de leiaute não exige mudança no cliente.
 | `POST /api/v1/nfse/emissoes` | Etapa posterior, com o **mesmo payload**: assina e transmite. |
 | `GET /api/v1/nfse/{chaveAcesso}` | Consulta da NFS-e (NFSE-09). |
 | `GET /api/v1/nfse/{chaveAcesso}/eventos/{tipoEvento}/{numSeqEvento}` | Consulta de evento específico (NFSE-09). |
-| `POST /api/v1/nfse/{chaveAcesso}/cancelamentos` | Cancelamento, informando código e motivo. |
+| `POST /api/v1/nfse/{chaveAcesso}/cancelamentos` | Cancelamento (NFSE-10), informando código e motivo. |
+
+Corpo do cancelamento, só isto (autor/ambiente/versão/certificado são
+do servidor; campo desconhecido é rejeitado):
+
+```json
+{ "codigoMotivo": "1", "motivo": "Erro na emissao em teste de homologacao" }
+```
+
+`codigoMotivo`: `1` erro na emissão, `2` serviço não prestado, `9`
+outros; `motivo`: 15 a 255 caracteres. Resposta com `status`
+(`REGISTRADO`/`REJEITADA`/`FALHA_COMUNICACAO`), `layoutVersion`,
+`ambiente`, `chaveAcesso`, `tipoEvento` (`101101`), `eventoXml` e
+`erros` oficiais preservados. JSONs e scripts de teste prontos em
+`exemplos/nfse-producao-restrita/`.
 
 #### Payload do POST
 

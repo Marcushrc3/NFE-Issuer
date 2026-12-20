@@ -1,6 +1,7 @@
 package com.example.nfse.api;
 
 import com.example.nfe.api.dto.ErrorResponse;
+import com.example.nfse.application.NfseCancelamentoService;
 import com.example.nfse.application.NfseConsultaService;
 import com.example.nfse.application.NfseEmissaoService;
 import com.example.nfse.application.NfseXmlService;
@@ -21,6 +22,7 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import java.math.BigDecimal;
@@ -51,12 +53,15 @@ public class NfseXmlController {
     private final NfseXmlService service;
     private final NfseEmissaoService emissaoService;
     private final NfseConsultaService consultaService;
+    private final NfseCancelamentoService cancelamentoService;
 
     public NfseXmlController(NfseXmlService service, NfseEmissaoService emissaoService,
-                             NfseConsultaService consultaService) {
+                             NfseConsultaService consultaService,
+                             NfseCancelamentoService cancelamentoService) {
         this.service = service;
         this.emissaoService = emissaoService;
         this.consultaService = consultaService;
+        this.cancelamentoService = cancelamentoService;
     }
 
     @Operation(summary = "Gerar o XML da DPS da NFS-e (XML_ONLY)",
@@ -161,6 +166,36 @@ public class NfseXmlController {
         return respostaConsulta(consultaService.consultarEvento(chaveAcesso, tipoEvento, numSeqEvento));
     }
 
+    @Operation(summary = "Cancelar NFS-e em Produção Restrita (NFSE-10)",
+            description = "Registra o evento de cancelamento 101101 assinado com o A1 do "
+                    + "servidor. Corpo só com codigoMotivo (1, 2 ou 9) e motivo (15 a 255 "
+                    + "caracteres); autor, ambiente, versão e certificado são do servidor. "
+                    + "Campo desconhecido ou parâmetro de consulta é rejeitado.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Evento registrado pela Sefin, com XML"),
+            @ApiResponse(responseCode = "422", description = "Pedido rejeitado pela Sefin"),
+            @ApiResponse(responseCode = "502", description = "Falha de comunicação; estado incerto"),
+            @ApiResponse(responseCode = "503", description = "Cancelamento desligado por configuração")
+    })
+    @PostMapping("/{chaveAcesso}/cancelamentos")
+    public ResponseEntity<ResponseCancelamento> cancelar(
+            @PathVariable String chaveAcesso,
+            @Valid @RequestBody RequestCancelamento request,
+            HttpServletRequest httpRequest) {
+        rejeitarParametros(httpRequest);
+        var resultado = cancelamentoService.cancelar(
+                chaveAcesso, request.codigoMotivo(), request.motivo());
+        HttpStatus http = switch (resultado.status()) {
+            case "REGISTRADO" -> HttpStatus.CREATED;
+            case "REJEITADO" -> HttpStatus.UNPROCESSABLE_ENTITY;
+            default -> HttpStatus.BAD_GATEWAY;
+        };
+        return ResponseEntity.status(http).body(new ResponseCancelamento(resultado.status(),
+                resultado.layoutVersion(), resultado.ambiente(), resultado.chaveAcesso(),
+                resultado.tipoEvento(), resultado.eventoXml(), resultado.httpStatusSefin(),
+                resultado.erros(), resultado.alertas()));
+    }
+
     private ResponseEntity<ResponseConsulta> respostaConsulta(NfseConsultaService.Resultado resultado) {
         HttpStatus http = switch (resultado.status()) {
             case "ENCONTRADA" -> HttpStatus.OK;
@@ -262,6 +297,20 @@ public class NfseXmlController {
                                   String idDps, String nfseXml, int httpStatusSefin,
                                   List<NfseSefinClient.Mensagem> erros,
                                   List<NfseSefinClient.Mensagem> alertas) {
+    }
+
+    public record ResponseCancelamento(String status, String layoutVersion, String ambiente,
+                                       String chaveAcesso, String tipoEvento, String eventoXml,
+                                       int httpStatusSefin,
+                                       List<NfseSefinClient.Mensagem> erros,
+                                       List<NfseSefinClient.Mensagem> alertas) {
+    }
+
+    /** Corpo do cancelamento: só código e motivo; o resto é do servidor. */
+    @JsonIgnoreProperties(ignoreUnknown = false)
+    public record RequestCancelamento(
+            @NotBlank @Pattern(regexp = "[129]") String codigoMotivo,
+            @NotBlank @Size(min = 15, max = 255) String motivo) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = false)

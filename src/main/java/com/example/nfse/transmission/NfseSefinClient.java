@@ -26,7 +26,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManagerFactory;
 
 /**
- * Emissão e consulta na Sefin Nacional (NFSE-08/09).
+ * Emissão, consulta e registro de evento na Sefin Nacional (NFSE-08/09/10).
  *
  * <p>Contrato registrado em {@code docs/fiscal/nfse-fontes.md}: a página
  * oficial "APIs - Prod. Restrita e Produção" publica a Sefin Nacional de
@@ -174,6 +174,62 @@ public class NfseSefinClient {
             Thread.currentThread().interrupt();
             throw new TransmissaoException("Consulta de evento interrompida", e);
         }
+    }
+
+    /**
+     * Registra o pedido de evento já assinado (NFSE-10, ex.: cancelamento
+     * 101101): {@code POST {base}/nfse/{chaveAcesso}/eventos} com JSON
+     * {@code pedidoRegistroEventoXmlGZipB64}, conforme o Manual dos
+     * Contribuintes das APIs do Emissor Público Nacional. Aceite só com
+     * 201 e XML do evento legível; nunca fabrica registro.
+     */
+    public RegistroEvento registrarEvento(String chaveAcesso, String xmlPedRegEventoAssinado) {
+        validarChave(chaveAcesso);
+        String corpo = "{\"pedidoRegistroEventoXmlGZipB64\":\""
+                + gzipBase64(xmlPedRegEventoAssinado) + "\"}";
+        try {
+            RespostaHttp response = transporte.enviar(new Requisicao("POST",
+                    URI.create(semBarraFinal(baseUrl) + "/nfse/" + chaveAcesso + "/eventos"), corpo));
+            return mapearRegistroEvento(chaveAcesso, response.status(),
+                    response.corpo() == null ? "" : response.corpo());
+        } catch (IOException e) {
+            // Timeout/IO: estado incerto; consultar o evento antes de repetir.
+            return new RegistroEvento(StatusEvento.FALHA_COMUNICACAO, 0, chaveAcesso, null,
+                    List.of(new Mensagem("COMUNICACAO",
+                            "Falha de comunicação com a Sefin Nacional: "
+                                    + e.getClass().getSimpleName(), null)), List.of());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new TransmissaoException("Registro de evento interrompido", e);
+        }
+    }
+
+    static RegistroEvento mapearRegistroEvento(String chaveSolicitada, int httpStatus, String json) {
+        String eventoXml = decodificarEvento(primeiro(json, "eventoXmlGZipB64", "arquivoXml"));
+        List<Mensagem> erros = mensagens(json, "erros");
+        if (erros.isEmpty()) {
+            erros = mensagens(json, "erro");
+        }
+        List<Mensagem> alertas = mensagens(json, "alertas");
+        StatusEvento status;
+        if (httpStatus == 201 && eventoXml != null) {
+            status = StatusEvento.REGISTRADO;
+        } else if (httpStatus == 400 || httpStatus == 401 || httpStatus == 403
+                || httpStatus == 404 || httpStatus == 422) {
+            status = StatusEvento.REJEITADO;
+            if (erros.isEmpty()) {
+                erros = List.of(new Mensagem("HTTP_" + httpStatus,
+                        "Sefin Nacional rejeitou o pedido de evento sem detalhe estruturado", null));
+            }
+        } else {
+            status = StatusEvento.FALHA_COMUNICACAO;
+            if (erros.isEmpty()) {
+                erros = List.of(new Mensagem("HTTP_" + httpStatus,
+                        "Resposta inesperada da Sefin Nacional; estado do evento incerto, "
+                                + "consultar antes de repetir", null));
+            }
+        }
+        return new RegistroEvento(status, httpStatus, chaveSolicitada, eventoXml, erros, alertas);
     }
 
     static Consulta mapearConsulta(String chaveSolicitada, int httpStatus, String json) {
@@ -334,7 +390,7 @@ public class NfseSefinClient {
             }
             return Base64.getEncoder().encodeToString(bytes.toByteArray());
         } catch (IOException e) {
-            throw new TransmissaoException("Falha ao compactar a DPS assinada", e);
+            throw new TransmissaoException("Falha ao compactar o XML assinado", e);
         }
     }
 
@@ -421,6 +477,13 @@ public class NfseSefinClient {
 
     public record ConsultaEvento(StatusConsulta status, int httpStatus, String chaveAcesso,
                                  List<Evento> eventos, List<Mensagem> erros,
+                                 List<Mensagem> alertas) {
+    }
+
+    public enum StatusEvento { REGISTRADO, REJEITADO, FALHA_COMUNICACAO }
+
+    public record RegistroEvento(StatusEvento status, int httpStatus, String chaveAcesso,
+                                 String eventoXml, List<Mensagem> erros,
                                  List<Mensagem> alertas) {
     }
 
