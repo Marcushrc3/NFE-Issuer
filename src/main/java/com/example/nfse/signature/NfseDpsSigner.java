@@ -100,15 +100,24 @@ public class NfseDpsSigner {
 
     /** Assina o {@code infDPS} e devolve o XML completo com {@code Signature}. */
     public String assinar(String xmlDps) {
+        return assinarElemento(xmlDps, "infDPS");
+    }
+
+    /** Assina o {@code infPedReg} do pedido de registro de evento (NFSE-10). */
+    public String assinarPedidoEvento(String xmlPedRegEvento) {
+        return assinarElemento(xmlPedRegEvento, "infPedReg");
+    }
+
+    private String assinarElemento(String xml, String elemento) {
         try {
-            Document documento = parseSeguro(xmlDps);
-            Element infDps = (Element) documento.getElementsByTagNameNS(NFSE_NAMESPACE, "infDPS").item(0);
+            Document documento = parseSeguro(xml);
+            Element infDps = (Element) documento.getElementsByTagNameNS(NFSE_NAMESPACE, elemento).item(0);
             if (infDps == null) {
-                throw new AssinaturaException("XML sem infDPS: nada para assinar");
+                throw new AssinaturaException("XML sem " + elemento + ": nada para assinar");
             }
             String id = infDps.getAttribute("Id");
             if (id == null || id.isBlank()) {
-                throw new AssinaturaException("infDPS sem atributo Id: Reference da assinatura impossível");
+                throw new AssinaturaException(elemento + " sem atributo Id: Reference da assinatura impossível");
             }
             infDps.setIdAttribute("Id", true);
 
@@ -136,7 +145,7 @@ public class NfseDpsSigner {
         } catch (AssinaturaException e) {
             throw e;
         } catch (Exception e) {
-            throw new AssinaturaException("Falha ao assinar a DPS: " + e.getMessage(), e);
+            throw new AssinaturaException("Falha ao assinar o XML da NFS-e: " + e.getMessage(), e);
         }
     }
 

@@ -131,6 +131,47 @@ class NfseSefinClientTest {
         assertTrue(resultado.eventos().isEmpty());
     }
 
+    @Test
+    void registroEvento201DecodificaXmlEEnviaPedidoGzipBase64() throws Exception {
+        var resultado = cliente(201,
+                "{\"tipoAmbiente\":2,\"eventoXmlGZipB64\":\""
+                        + gzipBase64("<evento><infEvento/></evento>") + "\",\"alertas\":[]}")
+                .registrarEvento(CHAVE, "<pedRegEvento><infPedReg Id=\"PRE123\"/></pedRegEvento>");
+        assertEquals(NfseSefinClient.StatusEvento.REGISTRADO, resultado.status());
+        assertTrue(resultado.eventoXml().contains("<evento>"));
+        assertEquals("POST", metodoRecebido.get());
+        assertEquals("https://sefin.producaorestrita.nfse.gov.br/SefinNacional/nfse/" + CHAVE
+                + "/eventos", uriRecebida.get().toString());
+        String enviado = corpoRecebido.get();
+        assertTrue(enviado.contains("\"pedidoRegistroEventoXmlGZipB64\""));
+        String b64 = enviado.replaceAll(
+                ".*\"pedidoRegistroEventoXmlGZipB64\"\\s*:\\s*\"([^\"]+)\".*", "$1");
+        try (GZIPInputStream gzip = new GZIPInputStream(
+                new ByteArrayInputStream(Base64.getDecoder().decode(b64)))) {
+            assertTrue(new String(gzip.readAllBytes(), StandardCharsets.UTF_8)
+                    .contains("infPedReg"));
+        }
+    }
+
+    @Test
+    void registroEvento400EhRejeitadoPreservandoErroOficial() {
+        var resultado = cliente(400,
+                "{\"erros\":[{\"codigo\":\"E0001\","
+                        + "\"descricao\":\"NFS-e ja cancelada\"}]}")
+                .registrarEvento(CHAVE, "<pedRegEvento/>");
+        assertEquals(NfseSefinClient.StatusEvento.REJEITADO, resultado.status());
+        assertEquals("E0001", resultado.erros().get(0).codigo());
+        assertNull(resultado.eventoXml());
+    }
+
+    @Test
+    void registroEvento500Ou201SemXmlEhFalhaSemFabricarAceite() {
+        assertEquals(NfseSefinClient.StatusEvento.FALHA_COMUNICACAO,
+                cliente(500, "{}").registrarEvento(CHAVE, "<pedRegEvento/>").status());
+        assertEquals(NfseSefinClient.StatusEvento.FALHA_COMUNICACAO,
+                cliente(201, "{}").registrarEvento(CHAVE, "<pedRegEvento/>").status());
+    }
+
     private static String gzipBase64(String xml) throws Exception {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (GZIPOutputStream gzip = new GZIPOutputStream(bytes)) {

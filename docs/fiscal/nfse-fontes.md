@@ -202,6 +202,33 @@ Itens extraídos do cronograma oficial das releases da NT 009:
   real manual do operador. `404` é tratado como não encontrado,
   distinto de falha de comunicação.
 
+### Cancelamento em Produção Restrita (NFSE-10, consulta em 2026-12-19)
+
+- Registro de evento no Manual dos Contribuintes — Guia de utilização
+  das APIs do Emissor Público Nacional (mesma família da consulta
+  acima): `POST /nfse/{chaveAcesso}/eventos`, síncrono, corpo JSON
+  `{"pedidoRegistroEventoXmlGZipB64": "<pedRegEvento assinado, gzip,
+  base64>"}` sobre mTLS com o A1 do autor; sucesso 201 com
+  `tipoAmbiente`, `versaoAplicativo`, `dataHoraProcessamento` e
+  `eventoXmlGZipB64`; 400 para violação de regra de negócio, com
+  `erros[].codigo/descricao` oficiais preservados.
+- Estrutura do pedido no XSD oficial v1.02 versionado
+  (`pedRegEvento_v1.02.xsd`/`tiposEventos_v1.02.xsd`, pacote de
+  08/12/2026; Anexo II v1.02 na §6): `pedRegEvento versao="1.02"` =
+  `infPedReg` + `ds:Signature` opcional; `infPedReg` com `tpAmb`
+  (2 = homologação), `verAplic`, `dhEvento`, `CNPJAutor`/`CPFAutor`,
+  `chNFSe` e o evento `e101101` (`xDesc` fixo "Cancelamento de
+  NFS-e", `cMotivo`, `xMotivo`). `Id` do `infPedReg` segue o padrão
+  `TSIdPedRegEvt`: `"PRE" + chaveAcesso (50) + tipo do evento (6)`,
+  ou seja `PRE<chave>101101` no cancelamento.
+- Motivo (`TSCodJustCanc`/`TSMotivo` no XSD): `cMotivo` 1 = erro na
+  emissão, 2 = serviço não prestado, 9 = outros; `xMotivo` obrigatório
+  de 15 a 255 caracteres.
+- Prazo de cancelamento: nenhuma regra única nacional foi localizada
+  em fonte oficial nesta consulta; a API não presume prazo — fora do
+  prazo aplicável, a Sefin rejeita e o código oficial é preservado.
+  Confirmar no primeiro teste real em Produção Restrita.
+
 ---
 
 ## 6. Artefatos oficiais da versão adotada (1.02)

@@ -151,6 +151,29 @@ class NfseXmlControllerTest {
     }
 
     @Test
+    void cancelamentoSemTransmissaoHabilitadaEh503Explicito() throws Exception {
+        mockMvc.perform(post("/api/v1/nfse/33045570000000000100000000000000000000000000000001/cancelamentos")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigoMotivo\":\"1\","
+                                + "\"motivo\":\"Erro na emissao em teste de homologacao\"}"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.message").value(containsString("Cancelamento desligado")));
+    }
+
+    @Test
+    void cancelamentoRejeitaCampoDesconhecidoECodigoInvalido() throws Exception {
+        String url = "/api/v1/nfse/33045570000000000100000000000000000000000000000001/cancelamentos";
+        mockMvc.perform(post(url).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigoMotivo\":\"1\",\"motivo\":\"Erro na emissao em teste\","
+                                + "\"ambiente\":\"PRODUCAO\"}"))
+                .andExpect(status().isBadRequest());
+        mockMvc.perform(post(url).contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"codigoMotivo\":\"3\","
+                                + "\"motivo\":\"Erro na emissao em teste de homologacao\"}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void rejeitaPayloadInvalido() throws Exception {
         mockMvc.perform(post("/api/v1/nfse/xml")
                         .contentType(MediaType.APPLICATION_JSON)
